@@ -1,0 +1,1288 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#17452b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Daily Report">
+<link rel="icon" href="data:,">
+<title>Daily Report</title>
+<style>
+:root{
+  --bg:#f6f1e3; --bg2:#efe7d2; --card:#fffdf6; --ink:#22301f; --muted:#6d7563;
+  --green:#17452b; --green2:#1f6a3d; --lime:#9bc53d; --amber:#e0a100; --red:#b3402e;
+  --line:#e2d9bf; --soft:#eef3df; --shadow:0 2px 10px rgba(60,70,30,.10);
+  --radius:16px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+h1,h2,h3{margin:0}
+p{margin:0}
+
+/* ---------- header ---------- */
+header.top{position:sticky;top:0;z-index:40;background:linear-gradient(135deg,var(--green),var(--green2));color:#f4f7e8;padding:14px 18px 12px;box-shadow:0 2px 12px rgba(20,50,30,.25)}
+.top-row{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.14);display:grid;place-items:center;font-size:22px;flex:none}
+.top h1{font-size:20px;letter-spacing:.2px;line-height:1.1}
+.top .sub{font-size:12px;opacity:.85}
+.ver-badge{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
+.top-actions{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.autosave{font-size:12px;opacity:.9;display:flex;align-items:center;gap:6px}
+.autosave .dot{width:8px;height:8px;border-radius:50%;background:var(--lime)}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:9px 16px;min-height:40px;font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:var(--green2);border-color:var(--green2);color:#fff}
+.btn-lime{background:var(--lime);border-color:var(--lime);color:#21350f}
+.btn-amber{background:var(--amber);border-color:var(--amber);color:#3a2a00}
+.btn-danger{background:#fff;border-color:#e3b3aa;color:var(--red)}
+.btn-ghost-light{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.4);color:#fff}
+.btn-sm{padding:6px 12px;min-height:36px;font-size:13px;border-radius:10px}
+.btn-block{width:100%}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+
+/* ---------- layout ---------- */
+.shell{max-width:1180px;margin:0 auto;display:flex;gap:18px;padding:18px 16px 110px;align-items:flex-start}
+nav.side{flex:none;width:210px;position:sticky;top:92px;display:flex;flex-direction:column;gap:6px}
+nav.side button{display:flex;align-items:center;gap:10px;text-align:left;background:transparent;border:1px solid transparent;border-radius:12px;padding:11px 14px;min-height:44px;font-weight:600;color:var(--ink);font-size:14.5px}
+nav.side button .ic{font-size:18px;width:24px;text-align:center}
+nav.side button.active{background:var(--card);border-color:var(--line);box-shadow:var(--shadow);color:var(--green)}
+main{flex:1;min-width:0}
+.view-title{font-size:22px;color:var(--green);margin-bottom:4px}
+.view-sub{color:var(--muted);font-size:13.5px;margin-bottom:16px;line-height:1.5}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;margin-bottom:16px}
+.card h3{font-size:16px;color:var(--green);margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.grid{display:grid;gap:14px}
+.grid-2{grid-template-columns:repeat(2,1fr)}
+.grid-3{grid-template-columns:repeat(3,1fr)}
+.grid-4{grid-template-columns:repeat(4,1fr)}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+.stat .num{font-size:30px;font-weight:800;color:var(--green);line-height:1.1}
+.stat .lbl{font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.4}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 11px;font-size:12px;font-weight:700}
+.pill-green{background:var(--soft);color:var(--green2)}
+.pill-amber{background:#fbf0d2;color:#8a6100}
+.pill-red{background:#f9e2dd;color:var(--red)}
+.pill-grey{background:#eceadf;color:var(--muted)}
+.pill-blue{background:#ddeaf5;color:#24567e}
+.muted{color:var(--muted)} .small{font-size:12.5px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+hr.sep{border:none;border-top:1px dashed var(--line);margin:16px 0}
+.empty{text-align:center;padding:34px 18px;color:var(--muted)}
+.empty .big{font-size:40px;margin-bottom:10px}
+.empty p{font-size:14px;line-height:1.6;max-width:420px;margin:0 auto 14px}
+
+/* forms */
+label.f{display:block;font-size:13px;font-weight:700;color:var(--green);margin-bottom:12px}
+label.f span{display:block;margin-bottom:5px}
+label.f .hint{font-weight:400;color:var(--muted);font-size:12px}
+input[type=text],input[type=date],input[type=time],input[type=number],select,textarea{
+  width:100%;border:1px solid var(--line);border-radius:11px;background:#fff;padding:10px 12px;min-height:42px;color:var(--ink);font-size:14.5px}
+textarea{min-height:74px;resize:vertical;line-height:1.5}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--lime);outline-offset:1px;border-color:var(--green2)}
+.form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:0 16px}
+.form-grid .full{grid-column:1/-1}
+input[type=file]{width:100%;font-size:13.5px;padding:8px 0}
+.foto-preview{max-width:220px;border-radius:12px;border:1px solid var(--line);display:block;margin-top:8px}
+
+/* list items */
+.item{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px;background:#fff}
+.item.active-item{border-color:var(--green2);box-shadow:0 0 0 2px var(--soft)}
+.item h4{margin:0 0 5px;font-size:15.5px;color:var(--ink)}
+.item .meta{font-size:12.5px;color:var(--muted);line-height:1.65}
+.item .body{font-size:13.5px;line-height:1.65;margin-top:8px;white-space:pre-wrap}
+.item .actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.thumb{width:100%;max-height:240px;object-fit:cover;border-radius:12px;border:1px solid var(--line);margin-top:10px;display:block}
+.day-head{display:flex;align-items:center;gap:10px;margin:20px 0 12px;flex-wrap:wrap}
+.day-head .d{font-weight:800;color:var(--green);font-size:15px}
+.day-head .line{flex:1;border-top:1px dashed var(--line);min-width:30px}
+.keg-card{cursor:pointer}
+.big-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.big-btn{border:none;border-radius:16px;padding:18px 12px;font-size:16px;font-weight:800;min-height:64px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.big-btn small{font-weight:500;font-size:12px;opacity:.85}
+.big-btn.start{background:var(--green2);color:#fff}
+.big-btn.finish{background:var(--amber);color:#3a2a00}
+.big-btn[disabled]{opacity:.4;cursor:not-allowed}
+
+/* bars */
+.bar-row{display:grid;grid-template-columns:150px 1fr 92px;gap:12px;align-items:center;margin-bottom:10px;font-size:13.5px}
+.bar-track{background:var(--bg2);border-radius:999px;height:16px;overflow:hidden}
+.bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--green2),var(--lime));min-width:2px}
+.progress{height:14px;background:var(--bg2);border-radius:999px;overflow:hidden}
+.progress>div{height:100%;background:linear-gradient(90deg,var(--green2),var(--lime))}
+
+/* table */
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;background:#fff}
+th{background:var(--soft);color:var(--green);text-align:left;padding:10px 12px;font-size:12.5px;white-space:nowrap}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top;line-height:1.5}
+
+/* bottom nav (mobile) */
+nav.bottom{display:none;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--card);border-top:1px solid var(--line);
+  padding:6px 4px calc(6px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+nav.bottom .inner{display:grid;grid-template-columns:repeat(7,1fr)}
+nav.bottom button{background:none;border:none;border-radius:10px;padding:6px 1px;min-height:48px;font-size:10.5px;font-weight:600;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.bottom button .ic{font-size:19px;line-height:1}
+nav.bottom button.active{color:var(--green);background:var(--soft)}
+
+/* modal + toast */
+.overlay{position:fixed;inset:0;background:rgba(30,40,20,.55);z-index:60;display:none;align-items:flex-end;justify-content:center;padding:0}
+.overlay.open{display:flex}
+.sheet{background:var(--card);width:100%;max-width:760px;max-height:92dvh;overflow-y:auto;border-radius:20px 20px 0 0;padding:20px 20px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.sheet h3{font-size:17px;color:var(--green);margin-bottom:6px}
+.sheet .close-x{float:right;background:var(--bg2);border:none;border-radius:50%;width:36px;height:36px;font-size:16px}
+#toast{position:fixed;left:50%;transform:translateX(-50%) translateY(-12px);top:calc(78px + env(safe-area-inset-top,0px));z-index:80;background:var(--green);color:#fff;padding:12px 20px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;max-width:92vw;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.check-item{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:#fff;flex-wrap:wrap}
+.check-item .t{flex:1;min-width:180px}
+.check-item .t b{font-size:14px;display:block}
+.check-item .t span{font-size:12.5px;color:var(--muted);line-height:1.5}
+.check-item select{width:auto;min-width:140px}
+.export-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.export-card{border:1px solid var(--line);border-radius:14px;padding:16px;background:#fff}
+.export-card .ic{font-size:28px}
+.export-card b{display:block;margin:8px 0 4px;font-size:15px;color:var(--green)}
+.export-card p{font-size:13px;color:var(--muted);line-height:1.55;margin-bottom:12px}
+.report-preview{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px;font-size:13.5px;line-height:1.65;overflow-x:auto}
+.report-preview h1{font-size:19px;text-align:center;color:var(--green)}
+.report-preview h2{font-size:15px;color:var(--green);margin:18px 0 8px;border-bottom:2px solid var(--soft);padding-bottom:4px}
+.report-preview table{font-size:12.5px}
+.kv{display:grid;grid-template-columns:170px 1fr;gap:5px 14px;font-size:13.5px;margin:12px 0}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:600}
+
+@media (max-width:860px){
+  nav.side{display:none}
+  nav.bottom{display:block}
+  .shell{padding:16px 12px 130px}
+  .grid-4{grid-template-columns:repeat(2,1fr)}
+  .grid-3{grid-template-columns:repeat(2,1fr)}
+  .grid-2,.form-grid,.export-grid{grid-template-columns:1fr}
+  .bar-row{grid-template-columns:104px 1fr 76px;font-size:12.5px}
+  .kv{grid-template-columns:128px 1fr}
+  .top h1{font-size:17px}
+  .sheet{border-radius:20px 20px 0 0}
+}
+@media (min-width:861px){
+  .overlay{align-items:center;padding:24px}
+  .sheet{border-radius:20px}
+}
+@media print{
+  header.top,nav.side,nav.bottom,#toast,.no-print{display:none!important}
+  .shell{padding:0}
+  body{background:#fff}
+}
+</style>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#14432c"><meta name="mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="icon-192.png"></head>
+<body>
+<header class="top">
+  <div class="top-row">
+    <div class="logo" aria-hidden="true">🗓️</div>
+    <div>
+      <h1>Daily Report</h1>
+      <div class="sub">Laporan kegiatan harian agronomis</div>
+    </div>
+    <span class="ver-badge" id="verBadge">v1.0.0</span>
+    <div class="top-actions">
+      <span class="autosave"><span class="dot"></span><span id="autosaveTxt">Autosave aktif</span></span>
+      <button class="btn btn-ghost-light btn-sm" id="btnCekUpdateTop" type="button">↻ Cek Update</button>
+    </div>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="side" id="sideNav" aria-label="Menu utama"></nav>
+  <main id="view" tabindex="-1"></main>
+</div>
+<nav class="bottom" aria-label="Menu utama"><div class="inner" id="bottomNav"></div></nav>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true">
+  <div class="sheet" id="sheet"></div>
+</div>
+<div id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+"use strict";
+/* ================= Daily Report v1.0.0 =================
+   Sistem mandiri tanpa login. Data tersimpan lokal di perangkat
+   (localStorage). Data awal adalah CONTOH fiktif. */
+var APP_VERSION = "1.0.0";
+var LS_KEY = "daily-report-v1";
+var LS_SNAP = "daily-report-snapshots-v1";
+var KATEGORI = ["Observasi Lapangan","Diskusi / Rapat","Perjalanan","Administrasi / Laporan","Pelatihan / Sosialisasi","Pengambilan Sampel","Lainnya"];
+var JENIS = ["Observasi Kebun","Kunjungan Pelanggan","Pelatihan","Rapat / Diskusi","Survey Lahan","Pendampingan Teknis","Lainnya"];
+var STATUS_EVAL = ["Tercapai","Sebagian","Belum Tercapai"];
+var CHECKLIST_DEF = [
+  ["kamera","Kamera foto aktivitas","Ambil foto langsung dari kamera HP pada form Realisasi."],
+  ["galeri","Foto dari galeri","Pilih foto yang sudah ada di galeri HP."],
+  ["lokasi","Lokasi aktual","Isi lokasi aktual aktivitas di lapangan (teks/GPS manual)."],
+  ["autosave","Autosave","Tutup lalu buka lagi aplikasi, data terakhir tetap ada."],
+  ["pdf","Export PDF","Unduh laporan PDF dan buka hasilnya."],
+  ["word","Export Word","Unduh laporan Word (.doc) dan buka hasilnya."],
+  ["zip","Export ZIP foto","Unduh paket ZIP berisi laporan, JSON, dan foto."],
+  ["backup","Backup & restore","Buat backup, lalu pulihkan dari file/snapshot dengan preview."],
+  ["pwa","Install PWA / layar utama","Tambahkan ke layar utama dari menu browser."],
+  ["offline","Mode offline","Matikan internet, aplikasi dan data tetap bisa dibuka."],
+  ["layar","Layar kecil","Semua menu dan tabel terbaca rapi di HP."]
+];
+
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+function todayISO(){ var d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function nowTime(){ var d=new Date(); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
+var BULAN=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+var HARI=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
+function fmtTgl(iso){
+  if(!iso) return "—";
+  var p=iso.split("-"); if(p.length!==3) return iso;
+  var d=new Date(+p[0],+p[1]-1,+p[2]);
+  return HARI[d.getDay()]+", "+(+p[2])+" "+BULAN[+p[1]-1]+" "+p[0];
+}
+function fmtTglSingkat(iso){
+  if(!iso) return "—";
+  var p=iso.split("-"); if(p.length!==3) return iso;
+  return (+p[2])+" "+BULAN[+p[1]-1].slice(0,3)+" "+p[0];
+}
+function durasiMenit(a,b){
+  if(!a||!b) return 0;
+  var pa=a.split(":"),pb=b.split(":");
+  var m=(+pb[0]*60+ +pb[1])-(+pa[0]*60+ +pa[1]);
+  return m>0?m:0;
+}
+function fmtDurasi(m){
+  if(!m) return "0 mnt";
+  var j=Math.floor(m/60), s=m%60;
+  return (j?j+" jam ":"")+(s?s+" mnt":"").trim() || "0 mnt";
+}
+function slugify(s){ return String(s||"daily-report").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,60)||"daily-report"; }
+
+/* ---------- data contoh fiktif ---------- */
+function seedState(){
+  var k1 = {
+    id: uid(), judul:"CONTOH — Observasi & Pendampingan Kebun Sawit Blok A",
+    tglMulai:"2026-12-15", tglSelesai:"2026-12-17",
+    wilayah:"Sumatera Barat", perusahaan:"PT Contoh Agro Sejahtera (fiktif)", divisi:"Agronomi Wilayah",
+    pj:"Agronomis Wilayah Sumbar", tim:"Agronomis, Mandor Kebun, Asisten Afdeling",
+    jenis:"Observasi Kebun",
+    tujuan:"Menilai kondisi tanaman, defisiensi hara, dan kesiapan pemupukan semester berikutnya, lalu menyusun rekomendasi tindak lanjut.",
+    status:"Berlangsung", mulaiAt:"2026-12-15 07:30", selesaiAt:"",
+    rencana:[
+      {id:uid(),tanggal:"2026-12-15",rencana:"Briefing pembuka dan observasi blok A01–A03 (titik sampel 15 pokok/blok)",target:"3 blok terobservasi",pic:"Agronomis"},
+      {id:uid(),tanggal:"2026-12-16",rencana:"Observasi blok A04–A06 dan pengambilan sampel daun/tanah",target:"3 blok + sampel terkirim",pic:"Agronomis & Mandor"},
+      {id:uid(),tanggal:"2026-12-17",rencana:"Diskusi hasil sementara, penyusunan rekomendasi, dan penutupan",target:"Rekomendasi disepakati",pic:"Agronomis"}
+    ],
+    aktivitas:[
+      {id:uid(),tanggal:"2026-12-15",jamMulai:"07:30",jamSelesai:"08:15",kategori:"Diskusi / Rapat",judul:"Briefing pembuka dengan tim kebun",hasil:"Metode observasi dan pembagian titik sampel disepakati. Peta blok dan data populasi diterima dari asisten afdeling.",kesimpulan:"Tim siap, data dasar lengkap.",saran:"Siapkan label sampel dan GPS untuk hari kedua.",lokasi:"Kantor Afdeling (contoh)",pic:"Agronomis",foto:null,fotoNama:""},
+      {id:uid(),tanggal:"2026-12-15",jamMulai:"08:30",jamSelesai:"12:00",kategori:"Observasi Lapangan",judul:"Observasi blok A01–A03",hasil:"Gejala defisiensi Mg tampak pada pelepah tua di A02. Gulma lunak terkendali, piringan bersih. Buah hitam dominan, bakal buah cukup.",kesimpulan:"Kondisi umum baik, perhatian pada Mg dan drainase A03.",saran:"Tambahkan dolomit/kieserite sesuai rekomendasi; bersihkan parit A03.",lokasi:"Blok A01–A03 (contoh)",pic:"Agronomis & Mandor",foto:null,fotoNama:""},
+      {id:uid(),tanggal:"2026-12-15",jamMulai:"13:00",jamSelesai:"15:30",kategori:"Administrasi / Laporan",judul:"Pengolahan data observasi hari pertama",hasil:"Data titik sampel direkap, foto diberi keterangan, draf evaluasi sementara disusun.",kesimpulan:"Rekap hari pertama selesai.",saran:"Lanjutkan observasi A04–A06 besok pagi.",lokasi:"Kantor Afdeling (contoh)",pic:"Agronomis",foto:null,fotoNama:""},
+      {id:uid(),tanggal:"2026-12-16",jamMulai:"07:45",jamSelesai:"11:30",kategori:"Observasi Lapangan",judul:"Observasi blok A04–A06",hasil:"SPH aktual sesuai data. Tandan buah segar siap panen merata, brondolan terkumpul baik.",kesimpulan:"Produktivitas blok A04–A06 stabil.",saran:"Pertahankan rotasi panen 7 hari.",lokasi:"Blok A04–A06 (contoh)",pic:"Agronomis & Mandor",foto:null,fotoNama:""},
+      {id:uid(),tanggal:"2026-12-16",jamMulai:"11:30",jamSelesai:"12:15",kategori:"Pengambilan Sampel",judul:"Pengambilan sampel daun dan tanah",hasil:"Sampel daun pelepah 17 dan tanah 0–30 cm diambil dari 6 blok, diberi label kode.",kesimpulan:"Sampel lengkap dan siap kirim.",saran:"Kirim ke lab hari yang sama, catat di Inventaris Sampel.",lokasi:"Blok A01–A06 (contoh)",pic:"Mandor Kebun",foto:null,fotoNama:""}
+    ],
+    evaluasi:[
+      {id:uid(),tanggal:"2026-12-15",status:"Tercapai",catatan:"Briefing dan observasi 3 blok selesai sesuai rencana.",kendala:"Hujan ringan pukul 11.00, observasi sempat jeda 20 menit.",tindakLanjut:"Observasi A04–A06 dan sampel daun/tanah besok."},
+      {id:uid(),tanggal:"2026-12-16",status:"Sebagian",catatan:"Observasi dan sampel selesai, diskusi hasil digeser ke hari ketiga.",kendala:"Asisten afdeling berhalangan hadir sore hari.",tindakLanjut:"Diskusi rekomendasi dan penutupan 17 Des pagi."}
+    ]
+  };
+  return { version:APP_VERSION, kegiatan:[k1], activeId:k1.id, checklist:{}, lastUpdateCheck:"", seeded:true };
+}
+
+var state = load();
+function load(){
+  try{
+    var raw = localStorage.getItem(LS_KEY);
+    if(raw){ var s = JSON.parse(raw); if(s && Array.isArray(s.kegiatan)) return s; }
+  }catch(e){}
+  var s = seedState();
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
+  return s;
+}
+function save(msg){
+  try{
+    localStorage.setItem(LS_KEY, JSON.stringify(state));
+    var d=new Date();
+    document.getElementById("autosaveTxt").textContent =
+      "Tersimpan "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")+":"+String(d.getSeconds()).padStart(2,"0");
+  }catch(e){
+    toast("⚠️ Penyimpanan penuh — hapus foto besar atau buat backup lalu reset.");
+  }
+  if(msg) toast(msg);
+}
+function activeKegiatan(){
+  var k = state.kegiatan.filter(function(x){return x.id===state.activeId;})[0];
+  return k || state.kegiatan[0] || null;
+}
+var toastTimer=null;
+function toast(msg){
+  var t=document.getElementById("toast");
+  t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){t.classList.remove("show");},3200);
+}
+
+/* ---------- navigasi ---------- */
+var MENUS=[
+  ["beranda","🏠","Beranda"],["persiapan","📋","Persiapan"],["realisasi","▶️","Realisasi"],
+  ["evaluasi","🎯","Evaluasi"],["rekap","📊","Rekap"],["ekspor","📤","Ekspor"],["lainnya","⚙️","Lainnya"]
+];
+var currentView="beranda";
+function renderNav(){
+  var html=MENUS.map(function(m){
+    return '<button type="button" data-nav="'+m[0]+'" class="'+(currentView===m[0]?"active":"")+'"><span class="ic">'+m[1]+'</span>'+m[2]+'</button>';
+  }).join("");
+  document.getElementById("sideNav").innerHTML=html;
+  document.getElementById("bottomNav").innerHTML=html;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-nav]"),function(b){
+    b.addEventListener("click",function(){ go(b.getAttribute("data-nav")); });
+  });
+}
+function go(view){ currentView=view; renderNav(); render(); window.scrollTo(0,0); }
+function render(){
+  var v=document.getElementById("view");
+  var fn={beranda:viewBeranda,persiapan:viewPersiapan,realisasi:viewRealisasi,evaluasi:viewEvaluasi,rekap:viewRekap,ekspor:viewEkspor,lainnya:viewLainnya}[currentView];
+  v.innerHTML=fn();
+  bindView();
+}
+function statusPill(s){
+  if(s==="Berlangsung") return '<span class="pill pill-green">● Berlangsung</span>';
+  if(s==="Selesai") return '<span class="pill pill-blue">✓ Selesai</span>';
+  return '<span class="pill pill-amber">◐ Persiapan</span>';
+}
+function evalPill(s){
+  if(s==="Tercapai") return '<span class="pill pill-green">✓ Tercapai</span>';
+  if(s==="Sebagian") return '<span class="pill pill-amber">◐ Sebagian</span>';
+  return '<span class="pill pill-red">✕ Belum Tercapai</span>';
+}
+function kegiatanPicker(){
+  if(!state.kegiatan.length) return "";
+  var k=activeKegiatan();
+  return '<div class="card" style="padding:14px 18px"><div class="row">'+
+    '<label class="f" style="margin:0;flex:1;min-width:220px"><span>Kegiatan aktif</span>'+
+    '<select id="kegiatanSelect">'+state.kegiatan.map(function(x){
+      return '<option value="'+x.id+'"'+(k&&x.id===k.id?" selected":"")+'>'+esc(x.judul)+'</option>';
+    }).join("")+'</select></label>'+
+    (k?statusPill(k.status):"")+'</div></div>';
+}
+function emptyState(icon,title,desc,btnHtml){
+  return '<div class="card"><div class="empty"><div class="big">'+icon+'</div><h3 style="justify-content:center">'+title+'</h3><p>'+desc+'</p>'+(btnHtml||"")+'</div></div>';
+}
+function noKegiatan(){
+  return emptyState("🗓️","Belum ada kegiatan","Buat kegiatan pertama: isi identitas dan rencana harian di Persiapan, lalu catat realisasi aktivitasnya di lapangan.",
+    '<button class="btn btn-primary" data-action="tambah-kegiatan" type="button">＋ Buat Kegiatan</button>');
+}
+/* ================= BERANDA ================= */
+function viewBeranda(){
+  var totalAkt=0,totalRencana=0,berlangsung=0,selesai=0;
+  state.kegiatan.forEach(function(k){
+    totalAkt+=k.aktivitas.length; totalRencana+=k.rencana.length;
+    if(k.status==="Berlangsung") berlangsung++;
+    if(k.status==="Selesai") selesai++;
+  });
+  var k=activeKegiatan();
+  var html='<h2 class="view-title">Beranda</h2><p class="view-sub">Catat kegiatan harian dari persiapan sampai rekap: rencana, realisasi aktivitas berfoto, evaluasi ketercapaian, lalu ekspor laporan PDF/Word/JSON/ZIP.</p>';
+  html+='<div class="grid grid-4" style="margin-bottom:16px">'+
+    stat(state.kegiatan.length,"Total kegiatan")+
+    stat(berlangsung,"Sedang berlangsung")+
+    stat(totalAkt,"Aktivitas tercatat")+
+    stat(selesai,"Kegiatan selesai")+'</div>';
+  if(k){
+    var pct = k.rencana.length? Math.min(100,Math.round(k.aktivitas.length/Math.max(1,k.rencana.length)*100)) : 0;
+    html+='<div class="card"><h3>▶️ Kegiatan aktif '+statusPill(k.status)+'</h3>'+
+      '<p style="font-weight:700;font-size:16px;line-height:1.45">'+esc(k.judul)+'</p>'+
+      '<p class="muted small" style="margin-top:6px;line-height:1.7">'+
+      '📅 '+fmtTglSingkat(k.tglMulai)+' – '+fmtTglSingkat(k.tglSelesai)+
+      (k.wilayah?' &nbsp;·&nbsp; 📍 '+esc(k.wilayah):"")+
+      (k.perusahaan?' &nbsp;·&nbsp; 🏢 '+esc(k.perusahaan):"")+
+      (k.pj?' &nbsp;·&nbsp; 👤 '+esc(k.pj):"")+'</p>'+
+      '<p class="small" style="margin-top:10px">Rencana harian <b>'+k.rencana.length+'</b> · Aktivitas <b>'+k.aktivitas.length+'</b> · Evaluasi <b>'+k.evaluasi.length+' hari</b></p>'+
+      '<div class="progress" style="margin-top:8px"><div style="width:'+pct+'%"></div></div>'+
+      '<div class="big-actions">'+
+        '<button class="big-btn start" data-action="mulai-kegiatan" type="button" '+(k.status==="Berlangsung"?"disabled":"")+'>▶ Mulai Kegiatan<small>'+(k.mulaiAt?("Mulai: "+esc(k.mulaiAt)):"Tandai kegiatan dimulai")+'</small></button>'+
+        '<button class="big-btn finish" data-action="selesai-kegiatan" type="button" '+(k.status!=="Berlangsung"?"disabled":"")+'>■ Selesai Kegiatan<small>'+(k.selesaiAt?("Selesai: "+esc(k.selesaiAt)):"Tandai kegiatan selesai")+'</small></button>'+
+      '</div>'+
+      '<div class="row" style="margin-top:14px">'+
+        '<button class="btn btn-primary" data-action="goto" data-view="realisasi" type="button">＋ Catat Aktivitas</button>'+
+        '<button class="btn" data-action="goto" data-view="rekap" type="button">📊 Lihat Rekap</button>'+
+        '<button class="btn" data-action="goto" data-view="ekspor" type="button">📤 Ekspor Laporan</button>'+
+      '</div></div>';
+  }
+  html+='<div class="card"><h3>🗂️ Daftar Kegiatan <span class="spacer"></span>'+
+    '<button class="btn btn-primary btn-sm" data-action="tambah-kegiatan" type="button">＋ Tambah Kegiatan</button></h3>';
+  if(!state.kegiatan.length){
+    html+='<div class="empty"><div class="big">🗓️</div><p>Belum ada kegiatan. Buat kegiatan pertama untuk mulai mencatat laporan harian.</p>'+
+      '<button class="btn btn-primary" data-action="tambah-kegiatan" type="button">＋ Buat Kegiatan</button></div>';
+  }else{
+    html+=state.kegiatan.map(function(x){
+      var aktif=k&&x.id===k.id;
+      return '<div class="item keg-card'+(aktif?" active-item":"")+'" data-action="pilih-kegiatan" data-id="'+x.id+'">'+
+        '<div class="row"><h4 style="flex:1;min-width:200px">'+esc(x.judul)+'</h4>'+statusPill(x.status)+(aktif?'<span class="pill pill-green">Aktif</span>':"")+'</div>'+
+        '<div class="meta">📅 '+fmtTglSingkat(x.tglMulai)+' – '+fmtTglSingkat(x.tglSelesai)+
+        (x.jenis?' · '+esc(x.jenis):"")+(x.wilayah?' · 📍 '+esc(x.wilayah):"")+
+        '<br>Rencana '+x.rencana.length+' · Aktivitas '+x.aktivitas.length+' · Evaluasi '+x.evaluasi.length+' hari</div>'+
+        '<div class="actions">'+
+          '<button class="btn btn-sm" data-action="pilih-kegiatan" data-id="'+x.id+'" type="button">Buka</button>'+
+          '<button class="btn btn-sm" data-action="edit-kegiatan" data-id="'+x.id+'" type="button">✏️ Edit Identitas</button>'+
+          '<button class="btn btn-sm btn-danger" data-action="hapus-kegiatan" data-id="'+x.id+'" type="button">🗑️ Hapus</button>'+
+        '</div></div>';
+    }).join("");
+  }
+  html+='</div>';
+  html+='<div class="card"><h3>🧭 Alur kerja</h3><p class="small" style="line-height:1.9">'+
+    '<b>1. Persiapan</b> — identitas kegiatan + rencana harian &nbsp;→&nbsp; '+
+    '<b>2. Realisasi</b> — aktivitas per jam, kategori, hasil, kesimpulan/saran, lokasi, PIC, foto &nbsp;→&nbsp; '+
+    '<b>3. Evaluasi</b> — ketercapaian per hari &nbsp;→&nbsp; '+
+    '<b>4. Rekap</b> — rencana vs realisasi &nbsp;→&nbsp; '+
+    '<b>5. Ekspor</b> — PDF / Word / JSON / ZIP foto.</p>'+
+    '<p class="small muted" style="margin-top:8px;line-height:1.7">Tanpa login. Data tersimpan otomatis (autosave) di perangkat ini. Data awal berlabel CONTOH adalah fiktif — hapus atau reset kosong di menu Lainnya sebelum memakai data asli.</p></div>';
+  return html;
+}
+function stat(n,l){ return '<div class="stat"><div class="num">'+n+'</div><div class="lbl">'+l+'</div></div>'; }
+
+/* ================= PERSIAPAN ================= */
+function viewPersiapan(){
+  var html='<h2 class="view-title">Persiapan</h2><p class="view-sub">Identitas kegiatan dan rencana harian. Isi sekali di awal, menjadi kepala laporan saat diekspor.</p>';
+  html+=kegiatanPicker();
+  var k=activeKegiatan();
+  if(!k) return html+noKegiatan();
+  html+='<div class="card"><h3>📋 Identitas Kegiatan</h3><form id="formIdentitas"><div class="form-grid">'+
+    fld("Judul kegiatan *",'<input type="text" name="judul" required value="'+esc(k.judul)+'" placeholder="mis. Observasi Kebun Sawit Blok A">',"full")+
+    fld("Tanggal mulai *",'<input type="date" name="tglMulai" required value="'+esc(k.tglMulai)+'">')+
+    fld("Tanggal selesai *",'<input type="date" name="tglSelesai" required value="'+esc(k.tglSelesai)+'">')+
+    fld("Wilayah",'<input type="text" name="wilayah" value="'+esc(k.wilayah)+'" placeholder="mis. Sumatera Barat">')+
+    fld("Perusahaan / kebun",'<input type="text" name="perusahaan" value="'+esc(k.perusahaan)+'" placeholder="Nama perusahaan atau kebun">')+
+    fld("Divisi",'<input type="text" name="divisi" value="'+esc(k.divisi)+'" placeholder="mis. Agronomi Wilayah">')+
+    fld("Penanggung jawab",'<input type="text" name="pj" value="'+esc(k.pj)+'" placeholder="Nama / jabatan PJ">')+
+    fld("Tim pelaksana",'<input type="text" name="tim" value="'+esc(k.tim)+'" placeholder="mis. Agronomis, Mandor, Asisten">',"full")+
+    fld("Jenis kegiatan",'<select name="jenis">'+JENIS.map(function(j){return '<option'+(j===k.jenis?" selected":"")+'>'+j+'</option>';}).join("")+'</select>')+
+    fld("Status",'<select name="status">'+["Persiapan","Berlangsung","Selesai"].map(function(s){return '<option'+(s===k.status?" selected":"")+'>'+s+'</option>';}).join("")+'</select>')+
+    fld("Tujuan kegiatan",'<textarea name="tujuan" placeholder="Tujuan dan hasil yang diharapkan">'+esc(k.tujuan)+'</textarea>',"full")+
+    '</div><div class="row"><button class="btn btn-primary" type="submit">💾 Simpan Identitas</button>'+
+    '<span class="small muted">Autosave juga berjalan setiap perubahan disimpan.</span></div></form></div>';
+
+  html+='<div class="card"><h3>🗓️ Rencana Harian <span class="spacer"></span>'+
+    '<button class="btn btn-primary btn-sm" data-action="tambah-rencana" type="button">＋ Tambah Rencana</button></h3>';
+  if(!k.rencana.length){
+    html+='<div class="empty"><div class="big">🗓️</div><p>Belum ada rencana harian. Tambahkan rencana per tanggal agar rekap rencana vs realisasi bisa dihitung.</p>'+
+      '<button class="btn btn-primary" data-action="tambah-rencana" type="button">＋ Tambah Rencana</button></div>';
+  }else{
+    var sorted=k.rencana.slice().sort(function(a,b){return a.tanggal<b.tanggal?-1:1;});
+    html+=sorted.map(function(r){
+      var jmlAkt=k.aktivitas.filter(function(a){return a.tanggal===r.tanggal;}).length;
+      return '<div class="item"><div class="row"><h4 style="flex:1;min-width:200px">'+esc(r.rencana)+'</h4>'+
+        (jmlAkt?'<span class="pill pill-green">'+jmlAkt+' aktivitas</span>':'<span class="pill pill-grey">Belum ada aktivitas</span>')+'</div>'+
+        '<div class="meta">📅 '+fmtTgl(r.tanggal)+(r.target?'<br>🎯 Target: '+esc(r.target):"")+(r.pic?'<br>👤 PIC: '+esc(r.pic):"")+'</div>'+
+        '<div class="actions"><button class="btn btn-sm" data-action="edit-rencana" data-id="'+r.id+'" type="button">✏️ Edit</button>'+
+        '<button class="btn btn-sm btn-danger" data-action="hapus-rencana" data-id="'+r.id+'" type="button">🗑️ Hapus</button></div></div>';
+    }).join("");
+  }
+  html+='</div>';
+  return html;
+}
+function fld(label,control,cls){
+  return '<label class="f '+(cls||"")+'"><span>'+label+'</span>'+control+'</label>';
+}
+
+/* ================= REALISASI ================= */
+function viewRealisasi(){
+  var html='<h2 class="view-title">Realisasi</h2><p class="view-sub">Aktivitas aktual di lapangan: jam mulai–selesai, kategori, hasil, kesimpulan &amp; saran, lokasi aktual, PIC, dan foto dari kamera/galeri.</p>';
+  html+=kegiatanPicker();
+  var k=activeKegiatan();
+  if(!k) return html+noKegiatan();
+  html+='<div class="card"><h3>'+esc(k.judul)+' '+statusPill(k.status)+'</h3>'+
+    '<div class="big-actions" style="margin-top:0">'+
+    '<button class="big-btn start" data-action="mulai-kegiatan" type="button" '+(k.status==="Berlangsung"?"disabled":"")+'>▶ Mulai Kegiatan<small>'+(k.mulaiAt?("Mulai: "+esc(k.mulaiAt)):"Ketuk saat kegiatan dimulai")+'</small></button>'+
+    '<button class="big-btn finish" data-action="selesai-kegiatan" type="button" '+(k.status!=="Berlangsung"?"disabled":"")+'>■ Selesai Kegiatan<small>'+(k.selesaiAt?("Selesai: "+esc(k.selesaiAt)):"Ketuk saat kegiatan selesai")+'</small></button></div>'+
+    '<div class="row" style="margin-top:14px"><button class="btn btn-primary" data-action="tambah-aktivitas" type="button">＋ Tambah Aktivitas</button>'+
+    '<span class="small muted">'+k.aktivitas.length+' aktivitas tercatat · autosave aktif</span></div></div>';
+
+  if(!k.aktivitas.length){
+    html+=emptyState("▶️","Belum ada aktivitas","Catat aktivitas pertama hari ini: jam, kategori, hasil, kesimpulan/saran, lokasi, PIC, dan foto lapangan.",
+      '<button class="btn btn-primary" data-action="tambah-aktivitas" type="button">＋ Tambah Aktivitas</button>');
+    return html;
+  }
+  var byDate={};
+  k.aktivitas.forEach(function(a){ (byDate[a.tanggal]=byDate[a.tanggal]||[]).push(a); });
+  Object.keys(byDate).sort().forEach(function(tgl){
+    var list=byDate[tgl].slice().sort(function(a,b){return (a.jamMulai||"")<(b.jamMulai||"")?-1:1;});
+    var total=list.reduce(function(s,a){return s+durasiMenit(a.jamMulai,a.jamSelesai);},0);
+    html+='<div class="day-head"><span class="d">📅 '+fmtTgl(tgl)+'</span><span class="pill pill-green">'+list.length+' aktivitas</span><span class="pill pill-grey">⏱ '+fmtDurasi(total)+'</span><span class="line"></span></div>';
+    html+=list.map(function(a){
+      return '<div class="item"><div class="row"><h4 style="flex:1;min-width:200px">'+esc(a.judul)+'</h4>'+
+        '<span class="pill pill-blue">'+esc(a.kategori)+'</span></div>'+
+        '<div class="meta">🕐 '+esc(a.jamMulai||"—")+' – '+esc(a.jamSelesai||"—")+' ('+fmtDurasi(durasiMenit(a.jamMulai,a.jamSelesai))+')'+
+        (a.lokasi?'<br>📍 '+esc(a.lokasi):"")+(a.pic?'<br>👤 PIC: '+esc(a.pic):"")+'</div>'+
+        (a.hasil?'<div class="body"><b>Hasil:</b> '+esc(a.hasil)+'</div>':"")+
+        (a.kesimpulan?'<div class="body"><b>Kesimpulan:</b> '+esc(a.kesimpulan)+'</div>':"")+
+        (a.saran?'<div class="body"><b>Saran:</b> '+esc(a.saran)+'</div>':"")+
+        (a.foto?'<img class="thumb" src="'+a.foto+'" alt="Foto aktivitas '+esc(a.judul)+'">':"")+
+        '<div class="actions"><button class="btn btn-sm" data-action="edit-aktivitas" data-id="'+a.id+'" type="button">✏️ Edit</button>'+
+        '<button class="btn btn-sm btn-danger" data-action="hapus-aktivitas" data-id="'+a.id+'" type="button">🗑️ Hapus</button></div></div>';
+    }).join("");
+  });
+  return html;
+}
+
+/* ================= EVALUASI ================= */
+function viewEvaluasi(){
+  var html='<h2 class="view-title">Evaluasi</h2><p class="view-sub">Evaluasi harian: status ketercapaian rencana, catatan, kendala, dan tindak lanjut berikutnya.</p>';
+  html+=kegiatanPicker();
+  var k=activeKegiatan();
+  if(!k) return html+noKegiatan();
+  var tercapai=k.evaluasi.filter(function(e){return e.status==="Tercapai";}).length;
+  var sebagian=k.evaluasi.filter(function(e){return e.status==="Sebagian";}).length;
+  var belum=k.evaluasi.filter(function(e){return e.status==="Belum Tercapai";}).length;
+  html+='<div class="grid grid-3" style="margin-bottom:16px">'+
+    stat(tercapai,"Hari tercapai")+stat(sebagian,"Hari sebagian")+stat(belum,"Hari belum tercapai")+'</div>';
+  html+='<div class="card"><h3>🎯 Evaluasi Harian <span class="spacer"></span>'+
+    '<button class="btn btn-primary btn-sm" data-action="tambah-evaluasi" type="button">＋ Tambah Evaluasi</button></h3>';
+  if(!k.evaluasi.length){
+    html+='<div class="empty"><div class="big">🎯</div><p>Belum ada evaluasi. Isi evaluasi di akhir hari untuk menilai ketercapaian rencana.</p>'+
+      '<button class="btn btn-primary" data-action="tambah-evaluasi" type="button">＋ Tambah Evaluasi</button></div>';
+  }else{
+    html+=k.evaluasi.slice().sort(function(a,b){return a.tanggal<b.tanggal?-1:1;}).map(function(e){
+      var rencanaHari=k.rencana.filter(function(r){return r.tanggal===e.tanggal;});
+      var aktHari=k.aktivitas.filter(function(a){return a.tanggal===e.tanggal;}).length;
+      return '<div class="item"><div class="row"><h4 style="flex:1;min-width:200px">📅 '+fmtTgl(e.tanggal)+'</h4>'+evalPill(e.status)+'</div>'+
+        '<div class="meta">Rencana hari itu: '+(rencanaHari.length?rencanaHari.map(function(r){return esc(r.rencana);}).join("; "):"—")+'<br>Aktivitas terealisasi: '+aktHari+'</div>'+
+        (e.catatan?'<div class="body"><b>Catatan:</b> '+esc(e.catatan)+'</div>':"")+
+        (e.kendala?'<div class="body"><b>Kendala:</b> '+esc(e.kendala)+'</div>':"")+
+        (e.tindakLanjut?'<div class="body"><b>Tindak lanjut:</b> '+esc(e.tindakLanjut)+'</div>':"")+
+        '<div class="actions"><button class="btn btn-sm" data-action="edit-evaluasi" data-id="'+e.id+'" type="button">✏️ Edit</button>'+
+        '<button class="btn btn-sm btn-danger" data-action="hapus-evaluasi" data-id="'+e.id+'" type="button">🗑️ Hapus</button></div></div>';
+    }).join("");
+  }
+  html+='</div>';
+  return html;
+}
+/* ================= REKAP ================= */
+function hitungRekap(k){
+  var dates={};
+  k.rencana.forEach(function(r){dates[r.tanggal]=1;});
+  k.aktivitas.forEach(function(a){dates[a.tanggal]=1;});
+  k.evaluasi.forEach(function(e){dates[e.tanggal]=1;});
+  var perTanggal=Object.keys(dates).sort().map(function(tgl){
+    var rencana=k.rencana.filter(function(r){return r.tanggal===tgl;});
+    var akt=k.aktivitas.filter(function(a){return a.tanggal===tgl;});
+    var ev=k.evaluasi.filter(function(e){return e.tanggal===tgl;})[0]||null;
+    var menit=akt.reduce(function(s,a){return s+durasiMenit(a.jamMulai,a.jamSelesai);},0);
+    var lengkap = rencana.length>0 && akt.length>0 && !!ev;
+    return {tanggal:tgl,rencana:rencana,aktivitas:akt,evaluasi:ev,menit:menit,lengkap:lengkap};
+  });
+  var totalMenit=k.aktivitas.reduce(function(s,a){return s+durasiMenit(a.jamMulai,a.jamSelesai);},0);
+  var perKategori=KATEGORI.map(function(kat){
+    var list=k.aktivitas.filter(function(a){return a.kategori===kat;});
+    return {kategori:kat,jumlah:list.length,menit:list.reduce(function(s,a){return s+durasiMenit(a.jamMulai,a.jamSelesai);},0)};
+  }).filter(function(x){return x.jumlah>0;}).sort(function(a,b){return b.menit-a.menit;});
+  var hariRencana=perTanggal.filter(function(d){return d.rencana.length>0;}).length;
+  var hariTerealisasi=perTanggal.filter(function(d){return d.rencana.length>0&&d.aktivitas.length>0;}).length;
+  var tercapai=k.evaluasi.filter(function(e){return e.status==="Tercapai";}).length;
+  var sebagian=k.evaluasi.filter(function(e){return e.status==="Sebagian";}).length;
+  var skorEval=k.evaluasi.length?Math.round((tercapai+0.5*sebagian)/k.evaluasi.length*100):0;
+  var hariLengkap=perTanggal.filter(function(d){return d.lengkap;}).length;
+  return {perTanggal:perTanggal,totalMenit:totalMenit,perKategori:perKategori,
+    hariRencana:hariRencana,hariTerealisasi:hariTerealisasi,
+    pctRealisasi:hariRencana?Math.round(hariTerealisasi/hariRencana*100):0,
+    tercapai:tercapai,sebagian:sebagian,skorEval:skorEval,
+    hariLengkap:hariLengkap,
+    pctLengkap:perTanggal.length?Math.round(hariLengkap/perTanggal.length*100):0};
+}
+function viewRekap(){
+  var html='<h2 class="view-title">Rekap</h2><p class="view-sub">Rencana vs realisasi, distribusi waktu per kategori, ketercapaian evaluasi, kelengkapan harian, dan rincian per tanggal.</p>';
+  html+=kegiatanPicker();
+  var k=activeKegiatan();
+  if(!k) return html+noKegiatan();
+  var r=hitungRekap(k);
+  html+='<div class="grid grid-4" style="margin-bottom:16px">'+
+    stat(r.pctRealisasi+"%","Hari rencana terealisasi ("+r.hariTerealisasi+"/"+r.hariRencana+" hari)")+
+    stat(r.skorEval+"%","Skor ketercapaian evaluasi")+
+    stat(fmtDurasi(r.totalMenit),"Total waktu aktivitas ("+k.aktivitas.length+" aktivitas)")+
+    stat(r.pctLengkap+"%","Kelengkapan harian ("+r.hariLengkap+"/"+r.perTanggal.length+" hari)")+'</div>';
+
+  html+='<div class="card"><h3>⚖️ Rencana vs Realisasi</h3>'+
+    '<p class="small" style="line-height:1.8">Rencana harian: <b>'+k.rencana.length+'</b> item pada <b>'+r.hariRencana+'</b> hari · '+
+    'Aktivitas terealisasi: <b>'+k.aktivitas.length+'</b> · Hari rencana yang ada realisasinya: <b>'+r.hariTerealisasi+'/'+r.hariRencana+'</b></p>'+
+    '<div class="progress" style="margin-top:10px"><div style="width:'+r.pctRealisasi+'%"></div></div>'+
+    '<p class="small muted" style="margin-top:8px">Ketercapaian evaluasi: '+r.tercapai+' hari tercapai, '+r.sebagian+' hari sebagian, '+(k.evaluasi.length-r.tercapai-r.sebagian)+' hari belum tercapai (skor '+r.skorEval+'%).</p></div>';
+
+  html+='<div class="card"><h3>⏱️ Distribusi Waktu per Kategori</h3>';
+  if(!r.perKategori.length){
+    html+='<p class="muted small">Belum ada aktivitas, distribusi waktu belum bisa dihitung.</p>';
+  }else{
+    var max=Math.max.apply(null,r.perKategori.map(function(x){return x.menit;}))||1;
+    html+=r.perKategori.map(function(x){
+      var pctWaktu=r.totalMenit?Math.round(x.menit/r.totalMenit*100):0;
+      return '<div class="bar-row"><span>'+esc(x.kategori)+'</span>'+
+        '<div class="bar-track"><div class="bar-fill" style="width:'+Math.round(x.menit/max*100)+'%"></div></div>'+
+        '<span class="muted">'+fmtDurasi(x.menit)+' · '+pctWaktu+'%</span></div>';
+    }).join("");
+    html+='<p class="small muted">Total '+fmtDurasi(r.totalMenit)+' dari '+k.aktivitas.length+' aktivitas.</p>';
+  }
+  html+='</div>';
+
+  html+='<div class="card"><h3>🗓️ Kelengkapan &amp; Rincian per Tanggal</h3>';
+  if(!r.perTanggal.length){
+    html+='<p class="muted small">Belum ada rencana, aktivitas, atau evaluasi.</p>';
+  }else{
+    html+='<div class="tbl-wrap"><table><thead><tr><th>Tanggal</th><th>Rencana</th><th>Realisasi</th><th>Waktu</th><th>Evaluasi</th><th>Lengkap</th></tr></thead><tbody>'+
+      r.perTanggal.map(function(d){
+        return '<tr><td style="white-space:nowrap"><b>'+fmtTglSingkat(d.tanggal)+'</b></td>'+
+          '<td>'+(d.rencana.length?d.rencana.map(function(x){return esc(x.rencana);}).join("<br>"):'<span class="muted">—</span>')+'</td>'+
+          '<td>'+(d.aktivitas.length?d.aktivitas.map(function(a){return esc(a.jamMulai)+" "+esc(a.judul);}).join("<br>"):'<span class="muted">Belum ada aktivitas</span>')+'</td>'+
+          '<td style="white-space:nowrap">'+fmtDurasi(d.menit)+'</td>'+
+          '<td>'+(d.evaluasi?evalPill(d.evaluasi.status):'<span class="muted">—</span>')+'</td>'+
+          '<td>'+(d.lengkap?'<span class="pill pill-green">✓ Lengkap</span>':'<span class="pill pill-amber">Belum lengkap</span>')+'</td></tr>';
+      }).join("")+'</tbody></table></div>'+
+      '<p class="small muted" style="margin-top:10px">Hari dianggap lengkap bila ada rencana, minimal satu aktivitas, dan evaluasi pada tanggal yang sama.</p>';
+  }
+  html+='</div>';
+  return html;
+}
+
+/* ================= EKSPOR ================= */
+function viewEkspor(){
+  var html='<h2 class="view-title">Ekspor</h2><p class="view-sub">Hasilkan laporan kegiatan aktif untuk dibagikan atau diarsipkan: PDF, Word, JSON hasil kegiatan, dan paket ZIP berisi foto.</p>';
+  html+=kegiatanPicker();
+  var k=activeKegiatan();
+  if(!k) return html+noKegiatan();
+  var jmlFoto=k.aktivitas.filter(function(a){return a.foto;}).length;
+  html+='<div class="card"><h3>📤 Ekspor — '+esc(k.judul)+'</h3>'+
+    '<p class="small muted" style="margin-bottom:14px">'+k.rencana.length+' rencana · '+k.aktivitas.length+' aktivitas · '+jmlFoto+' foto · '+k.evaluasi.length+' evaluasi harian</p>'+
+    '<div class="export-grid">'+
+      exportCard("📄","Laporan PDF","Laporan resmi A4: identitas, rencana, realisasi per tanggal, evaluasi, dan rekap.",'<button class="btn btn-primary btn-block" data-action="export-pdf" type="button">Unduh PDF</button>')+
+      exportCard("📝","Laporan Word","Dokumen .doc yang bisa diedit lagi di Microsoft Word / LibreOffice.",'<button class="btn btn-primary btn-block" data-action="export-word" type="button">Unduh Word</button>')+
+      exportCard("🧾","JSON Hasil Kegiatan","Data terstruktur satu kegiatan (identitas, rencana, aktivitas, evaluasi, rekap) untuk arsip/sistem lain.",'<button class="btn btn-primary btn-block" data-action="export-json" type="button">Unduh JSON</button>')+
+      exportCard("🗜️","ZIP Laporan + Foto","Paket berisi laporan HTML, data JSON, dan semua foto aktivitas dalam folder foto/.",'<button class="btn btn-primary btn-block" data-action="export-zip" type="button">Unduh ZIP</button>')+
+    '</div>'+
+    '<hr class="sep"><div class="row"><button class="btn" data-action="preview-laporan" type="button">👁️ Pratinjau Laporan</button>'+
+    '<span class="small muted">Periksa isi laporan sebelum diunduh/dibagikan.</span></div></div>';
+  return html;
+}
+function exportCard(ic,title,desc,btn){
+  return '<div class="export-card"><div class="ic">'+ic+'</div><b>'+title+'</b><p>'+desc+'</p>'+btn+'</div>';
+}
+function reportHTML(k,standalone){
+  var r=hitungRekap(k);
+  var css=standalone?'<style>body{font-family:Calibri,Arial,sans-serif;color:#22301f;line-height:1.6;margin:36px}h1{color:#17452b;text-align:center;font-size:20px}h2{color:#17452b;font-size:15px;border-bottom:2px solid #dfe8c8;padding-bottom:4px;margin-top:22px}table{border-collapse:collapse;width:100%;font-size:12.5px}th{background:#eef3df;color:#17452b;text-align:left;padding:7px 9px;border:1px solid #d8dfc0}td{padding:7px 9px;border:1px solid #d8dfc0;vertical-align:top}dl{display:grid;grid-template-columns:180px 1fr;gap:4px 14px}dt{color:#6d7563}dd{margin:0;font-weight:600}img{max-width:420px;border-radius:8px}</style>':"";
+  var h=(standalone?'<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Daily Report — '+esc(k.judul)+'</title>'+css+'</head><body>':"");
+  h+='<h1>DAILY REPORT</h1><p style="text-align:center;font-weight:700">'+esc(k.judul)+'</p>';
+  h+='<dl class="kv">'+
+    kv("Tanggal kegiatan",fmtTglSingkat(k.tglMulai)+" – "+fmtTglSingkat(k.tglSelesai))+
+    kv("Jenis kegiatan",k.jenis)+kv("Wilayah",k.wilayah)+kv("Perusahaan / kebun",k.perusahaan)+
+    kv("Divisi",k.divisi)+kv("Penanggung jawab",k.pj)+kv("Tim pelaksana",k.tim)+
+    kv("Status",k.status+(k.mulaiAt?" · mulai "+k.mulaiAt:"")+(k.selesaiAt?" · selesai "+k.selesaiAt:""))+
+    kv("Tujuan",k.tujuan)+'</dl>';
+
+  h+='<h2>1. Rencana Harian</h2>';
+  if(k.rencana.length){
+    h+='<table><thead><tr><th>Tanggal</th><th>Rencana</th><th>Target</th><th>PIC</th></tr></thead><tbody>'+
+      k.rencana.slice().sort(byTgl).map(function(x){
+        return '<tr><td>'+fmtTglSingkat(x.tanggal)+'</td><td>'+esc(x.rencana)+'</td><td>'+esc(x.target||"—")+'</td><td>'+esc(x.pic||"—")+'</td></tr>';
+      }).join("")+'</tbody></table>';
+  }else h+='<p>Belum ada rencana harian.</p>';
+
+  h+='<h2>2. Realisasi Aktivitas</h2>';
+  if(k.aktivitas.length){
+    var byDate={};
+    k.aktivitas.forEach(function(a){(byDate[a.tanggal]=byDate[a.tanggal]||[]).push(a);});
+    Object.keys(byDate).sort().forEach(function(tgl){
+      h+='<p><b>'+fmtTgl(tgl)+'</b></p><table><thead><tr><th>Jam</th><th>Aktivitas</th><th>Kategori</th><th>Hasil</th><th>Kesimpulan / Saran</th><th>Lokasi · PIC</th></tr></thead><tbody>'+
+        byDate[tgl].slice().sort(function(a,b){return (a.jamMulai||"")<(b.jamMulai||"")?-1:1;}).map(function(a){
+          return '<tr><td>'+esc(a.jamMulai)+'–'+esc(a.jamSelesai)+'<br>('+fmtDurasi(durasiMenit(a.jamMulai,a.jamSelesai))+')</td>'+
+            '<td><b>'+esc(a.judul)+'</b>'+(a.foto?'<br><img src="'+a.foto+'" alt="Foto '+esc(a.judul)+'">':"")+'</td>'+
+            '<td>'+esc(a.kategori)+'</td><td>'+esc(a.hasil||"—")+'</td>'+
+            '<td>'+esc(a.kesimpulan||"—")+(a.saran?'<br><i>Saran: '+esc(a.saran)+'</i>':"")+'</td>'+
+            '<td>'+esc(a.lokasi||"—")+'<br>'+esc(a.pic||"—")+'</td></tr>';
+        }).join("")+'</tbody></table>';
+    });
+  }else h+='<p>Belum ada aktivitas terealisasi.</p>';
+
+  h+='<h2>3. Evaluasi Harian</h2>';
+  if(k.evaluasi.length){
+    h+='<table><thead><tr><th>Tanggal</th><th>Ketercapaian</th><th>Catatan</th><th>Kendala</th><th>Tindak Lanjut</th></tr></thead><tbody>'+
+      k.evaluasi.slice().sort(byTgl).map(function(e){
+        return '<tr><td>'+fmtTglSingkat(e.tanggal)+'</td><td>'+esc(e.status)+'</td><td>'+esc(e.catatan||"—")+'</td><td>'+esc(e.kendala||"—")+'</td><td>'+esc(e.tindakLanjut||"—")+'</td></tr>';
+      }).join("")+'</tbody></table>';
+  }else h+='<p>Belum ada evaluasi harian.</p>';
+
+  h+='<h2>4. Rekap</h2><dl class="kv">'+
+    kv("Rencana vs realisasi",k.rencana.length+" rencana · "+k.aktivitas.length+" aktivitas · "+r.hariTerealisasi+"/"+r.hariRencana+" hari rencana terealisasi ("+r.pctRealisasi+"%)")+
+    kv("Ketercapaian evaluasi",r.tercapai+" tercapai · "+r.sebagian+" sebagian · skor "+r.skorEval+"%")+
+    kv("Total waktu aktivitas",fmtDurasi(r.totalMenit))+
+    kv("Kelengkapan harian",r.hariLengkap+"/"+r.perTanggal.length+" hari ("+r.pctLengkap+"%)")+'</dl>';
+  if(r.perKategori.length){
+    h+='<table><thead><tr><th>Kategori</th><th>Aktivitas</th><th>Waktu</th><th>Porsi</th></tr></thead><tbody>'+
+      r.perKategori.map(function(x){
+        return '<tr><td>'+esc(x.kategori)+'</td><td>'+x.jumlah+'</td><td>'+fmtDurasi(x.menit)+'</td><td>'+(r.totalMenit?Math.round(x.menit/r.totalMenit*100):0)+'%</td></tr>';
+      }).join("")+'</tbody></table>';
+  }
+  h+='<p style="margin-top:26px;font-size:12px;color:#6d7563">Dihasilkan dari Daily Report v'+APP_VERSION+' · '+fmtTgl(todayISO())+' '+nowTime()+' WIB</p>';
+  if(standalone) h+='</body></html>';
+  return h;
+}
+function kv(k,v){ return '<dt>'+esc(k)+'</dt><dd>'+esc(v||"—")+'</dd>'; }
+function byTgl(a,b){ return a.tanggal<b.tanggal?-1:(a.tanggal>b.tanggal?1:0); }
+function downloadBlob(blob,filename){
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement("a");
+  a.href=url; a.download=filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url);},4000);
+}
+function exportWord(){
+  var k=activeKegiatan(); if(!k) return;
+  var blob=new Blob(["\ufeff"+reportHTML(k,true)],{type:"application/msword"});
+  downloadBlob(blob,"daily-report-"+slugify(k.judul)+".doc");
+  toast("📝 Laporan Word diunduh.");
+}
+function exportJSON(){
+  var k=activeKegiatan(); if(!k) return;
+  var r=hitungRekap(k);
+  var data={app:"daily-report",version:APP_VERSION,exportedAt:new Date().toISOString(),kegiatan:k,
+    rekap:{pctRealisasi:r.pctRealisasi,skorKetercapaian:r.skorEval,totalMenit:r.totalMenit,
+      pctKelengkapan:r.pctLengkap,perKategori:r.perKategori}};
+  downloadBlob(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),
+    "daily-report-"+slugify(k.judul)+".json");
+  toast("🧾 JSON hasil kegiatan diunduh.");
+}
+function exportPDF(){
+  var k=activeKegiatan(); if(!k) return;
+  if(!window.jspdf || !window.jspdf.jsPDF){
+    toast("⚠️ Pustaka PDF belum termuat (perlu internet sekali). Gunakan Word/ZIP atau coba lagi.");
+    return;
+  }
+  var doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
+  var r=hitungRekap(k), y=16;
+  function line(txt,size,bold,color){
+    doc.setFont("helvetica",bold?"bold":"normal"); doc.setFontSize(size||10.5);
+    doc.setTextColor(color||"#22301f");
+    var lines=doc.splitTextToSize(String(txt||"—"),180);
+    lines.forEach(function(ln){
+      if(y>282){ doc.addPage(); y=16; }
+      doc.text(ln,15,y); y+=(size&&size>13)?7:5.4;
+    });
+  }
+  function gap(n){ y+=n||3; if(y>282){doc.addPage();y=16;} }
+  line("DAILY REPORT",17,true,"#17452b"); line(k.judul,12,true); gap(2);
+  line("Tanggal: "+fmtTglSingkat(k.tglMulai)+" – "+fmtTglSingkat(k.tglSelesai)+"  ·  Jenis: "+(k.jenis||"—"));
+  line("Wilayah: "+(k.wilayah||"—")+"  ·  Perusahaan/kebun: "+(k.perusahaan||"—"));
+  line("Divisi: "+(k.divisi||"—")+"  ·  Penanggung jawab: "+(k.pj||"—"));
+  line("Tim: "+(k.tim||"—")+"  ·  Status: "+k.status);
+  if(k.tujuan) line("Tujuan: "+k.tujuan);
+  gap(4); line("1. RENCANA HARIAN",12.5,true,"#17452b");
+  if(k.rencana.length) k.rencana.slice().sort(byTgl).forEach(function(x){
+    line("• "+fmtTglSingkat(x.tanggal)+" — "+x.rencana+(x.target?" (Target: "+x.target+")":"")+(x.pic?" [PIC: "+x.pic+"]":""));
+  }); else line("Belum ada rencana harian.");
+  gap(4); line("2. REALISASI AKTIVITAS",12.5,true,"#17452b");
+  if(k.aktivitas.length){
+    var byDate={};
+    k.aktivitas.forEach(function(a){(byDate[a.tanggal]=byDate[a.tanggal]||[]).push(a);});
+    Object.keys(byDate).sort().forEach(function(tgl){
+      gap(2); line(fmtTgl(tgl),11,true);
+      byDate[tgl].slice().sort(function(a,b){return (a.jamMulai||"")<(b.jamMulai||"")?-1:1;}).forEach(function(a){
+        line("• "+a.jamMulai+"–"+a.jamSelesai+" ("+fmtDurasi(durasiMenit(a.jamMulai,a.jamSelesai))+") "+a.judul+" ["+a.kategori+"]",10.5,true);
+        if(a.hasil) line("   Hasil: "+a.hasil);
+        if(a.kesimpulan) line("   Kesimpulan: "+a.kesimpulan);
+        if(a.saran) line("   Saran: "+a.saran);
+        line("   Lokasi: "+(a.lokasi||"—")+" · PIC: "+(a.pic||"—")+(a.foto?" · (ada foto, lihat ZIP/Word)":""));
+      });
+    });
+  } else line("Belum ada aktivitas terealisasi.");
+  gap(4); line("3. EVALUASI HARIAN",12.5,true,"#17452b");
+  if(k.evaluasi.length) k.evaluasi.slice().sort(byTgl).forEach(function(e){
+    line("• "+fmtTglSingkat(e.tanggal)+" — "+e.status,10.5,true);
+    if(e.catatan) line("   Catatan: "+e.catatan);
+    if(e.kendala) line("   Kendala: "+e.kendala);
+    if(e.tindakLanjut) line("   Tindak lanjut: "+e.tindakLanjut);
+  }); else line("Belum ada evaluasi harian.");
+  gap(4); line("4. REKAP",12.5,true,"#17452b");
+  line("Rencana vs realisasi: "+k.rencana.length+" rencana · "+k.aktivitas.length+" aktivitas · "+r.hariTerealisasi+"/"+r.hariRencana+" hari terealisasi ("+r.pctRealisasi+"%)");
+  line("Ketercapaian evaluasi: "+r.tercapai+" tercapai · "+r.sebagian+" sebagian · skor "+r.skorEval+"%");
+  line("Total waktu aktivitas: "+fmtDurasi(r.totalMenit)+" · Kelengkapan harian: "+r.hariLengkap+"/"+r.perTanggal.length+" hari ("+r.pctLengkap+"%)");
+  r.perKategori.forEach(function(x){
+    line("• "+x.kategori+": "+x.jumlah+" aktivitas, "+fmtDurasi(x.menit)+" ("+(r.totalMenit?Math.round(x.menit/r.totalMenit*100):0)+"%)");
+  });
+  gap(6); line("Dihasilkan dari Daily Report v"+APP_VERSION+" · "+fmtTgl(todayISO())+" "+nowTime()+" WIB",9,false,"#6d7563");
+  doc.save("daily-report-"+slugify(k.judul)+".pdf");
+  toast("📄 Laporan PDF diunduh.");
+}
+function exportZIP(){
+  var k=activeKegiatan(); if(!k) return;
+  if(!window.JSZip){
+    toast("⚠️ Pustaka ZIP belum termuat (perlu internet sekali). Coba lagi saat online.");
+    return;
+  }
+  var zip=new JSZip();
+  zip.file("laporan.html",reportHTML(k,true));
+  var r=hitungRekap(k);
+  zip.file("data-kegiatan.json",JSON.stringify({app:"daily-report",version:APP_VERSION,exportedAt:new Date().toISOString(),kegiatan:k,
+    rekap:{pctRealisasi:r.pctRealisasi,skorKetercapaian:r.skorEval,totalMenit:r.totalMenit,pctKelengkapan:r.pctLengkap,perKategori:r.perKategori}},null,2));
+  var fotoFolder=zip.folder("foto"), n=0;
+  k.aktivitas.forEach(function(a){
+    if(a.foto && a.foto.indexOf("data:")===0){
+      n++;
+      var base64=a.foto.split(",")[1]||"";
+      var ext=a.foto.indexOf("image/png")>=0?"png":"jpg";
+      fotoFolder.file(a.tanggal+"-"+String(n).padStart(2,"0")+"-"+slugify(a.judul)+"."+ext,base64,{base64:true});
+    }
+  });
+  zip.file("README.txt","Paket Daily Report\nKegiatan: "+k.judul+"\nIsi: laporan.html, data-kegiatan.json, folder foto/ ("+n+" foto).\nDihasilkan "+fmtTgl(todayISO())+" "+nowTime()+" WIB dari Daily Report v"+APP_VERSION+".\n");
+  zip.generateAsync({type:"blob"}).then(function(blob){
+    downloadBlob(blob,"daily-report-"+slugify(k.judul)+".zip");
+    toast("🗜️ ZIP laporan + "+n+" foto diunduh.");
+  }).catch(function(){ toast("⚠️ Gagal membuat ZIP."); });
+}
+/* ================= LAINNYA: backup, checklist, versi, reset ================= */
+function loadSnapshots(){
+  try{ var s=JSON.parse(localStorage.getItem(LS_SNAP)||"[]"); return Array.isArray(s)?s:[]; }catch(e){ return []; }
+}
+function saveSnapshots(list){
+  try{ localStorage.setItem(LS_SNAP,JSON.stringify(list.slice(0,5))); return true; }
+  catch(e){ toast("⚠️ Penyimpanan penuh untuk snapshot. Hapus snapshot lama/foto besar."); return false; }
+}
+function checksum(str){
+  if(window.crypto && crypto.subtle && crypto.subtle.digest){
+    return crypto.subtle.digest("SHA-256",new TextEncoder().encode(str)).then(function(buf){
+      return Array.prototype.map.call(new Uint8Array(buf),function(b){return b.toString(16).padStart(2,"0");}).join("").slice(0,32);
+    }).catch(function(){ return Promise.resolve(fnv(str)); });
+  }
+  return Promise.resolve(fnv(str));
+}
+function fnv(str){
+  var h=0x811c9dc5;
+  for(var i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=(h*0x01000193)>>>0; }
+  return "fnv-"+h.toString(16).padStart(8,"0");
+}
+function ringkasanData(s){
+  var akt=0,foto=0;
+  (s.kegiatan||[]).forEach(function(k){ akt+=k.aktivitas.length; foto+=k.aktivitas.filter(function(a){return a.foto;}).length; });
+  return (s.kegiatan||[]).length+" kegiatan · "+akt+" aktivitas · "+foto+" foto";
+}
+function viewLainnya(){
+  var snaps=loadSnapshots();
+  var html='<h2 class="view-title">Lainnya</h2><p class="view-sub">Backup terpadu (snapshot, checksum, preview sebelum pulihkan), checklist uji perangkat, versi &amp; update, dan reset kosong.</p>';
+
+  html+='<div class="card"><h3>💾 Backup Terpadu</h3>'+
+    '<p class="small" style="line-height:1.7">Data saat ini: <b>'+ringkasanData(state)+'</b>. Backup berisi seluruh kegiatan, rencana, aktivitas, foto, evaluasi, dan checklist, dilengkapi checksum SHA-256 untuk memastikan file tidak rusak/berubah.</p>'+
+    '<div class="row" style="margin-top:12px">'+
+    '<button class="btn btn-primary" data-action="backup-download" type="button">⬇️ Unduh Backup</button>'+
+    '<button class="btn" data-action="snapshot-buat" type="button">📸 Buat Snapshot Lokal</button></div>'+
+    '<hr class="sep"><label class="f"><span>Pulihkan dari file backup</span>'+
+    '<input type="file" id="restoreFile" accept=".json,application/json"></label>'+
+    '<p class="small muted">Setelah memilih file, isi backup ditampilkan sebagai preview dan checksum diverifikasi sebelum data diganti.</p>';
+  if(snaps.length){
+    html+='<hr class="sep"><h3 style="font-size:14px">📸 Snapshot lokal ('+snaps.length+'/5)</h3>'+
+      snaps.map(function(s){
+        return '<div class="item"><div class="row"><h4 style="flex:1;min-width:200px">'+esc(s.label)+'</h4><span class="pill pill-grey">'+esc(s.checksum.slice(0,12))+'…</span></div>'+
+          '<div class="meta">'+esc(s.at)+' · '+esc(s.ringkasan)+'</div>'+
+          '<div class="actions"><button class="btn btn-sm" data-action="snapshot-preview" data-id="'+s.id+'" type="button">👁️ Preview &amp; Pulihkan</button>'+
+          '<button class="btn btn-sm btn-danger" data-action="snapshot-hapus" data-id="'+s.id+'" type="button">🗑️ Hapus</button></div></div>';
+      }).join("");
+  }
+  html+='</div>';
+
+  html+='<div class="card"><h3>✅ Checklist Uji Perangkat</h3>'+
+    '<p class="small muted" style="margin-bottom:14px;line-height:1.7">Uji di HP yang akan dipakai di lapangan. Status tersimpan otomatis; jangan tandai lulus sebelum benar-benar dicoba.</p>'+
+    CHECKLIST_DEF.map(function(c){
+      var st=state.checklist[c[0]]||"Belum diuji";
+      return '<div class="check-item"><div class="t"><b>'+c[1]+'</b><span>'+c[2]+'</span></div>'+
+        '<select data-checklist="'+c[0]+'" aria-label="Status uji '+c[1]+'">'+
+        ["Belum diuji","Lulus","Gagal"].map(function(o){return '<option'+(o===st?" selected":"")+'>'+o+'</option>';}).join("")+
+        '</select></div>';
+    }).join("")+'</div>';
+
+  html+='<div class="card"><h3>ℹ️ Versi &amp; Update</h3>'+
+    '<dl class="kv">'+kv("Aplikasi","Daily Report")+kv("Versi","v"+APP_VERSION)+
+    kv("Mode","PWA-ready · tanpa login · data lokal di perangkat")+
+    kv("Cek update terakhir",state.lastUpdateCheck||"Belum pernah")+'</dl>'+
+    '<div class="row"><button class="btn btn-primary" data-action="cek-update" type="button">↻ Cek Update</button>'+
+    '<span class="small muted">Saat online, versi terbaru terpasang otomatis pada pembukaan berikutnya.</span></div></div>';
+
+  html+='<div class="card" style="border-color:#e3b3aa"><h3 style="color:var(--red)">⚠️ Reset Kosong</h3>'+
+    '<p class="small" style="line-height:1.7">Mengosongkan <b>semua</b> kegiatan, rencana, aktivitas, foto, evaluasi, checklist, dan snapshot lokal. Gunakan setelah data contoh dinilai, sebelum mengisi data asli. Buat backup dulu bila data masih diperlukan.</p>'+
+    '<div class="row" style="margin-top:12px"><button class="btn btn-danger" data-action="reset-kosong" type="button">🗑️ Reset Kosongkan Semua Data</button></div></div>';
+  return html;
+}
+function cekUpdate(){
+  state.lastUpdateCheck=fmtTgl(todayISO())+" "+nowTime()+" WIB";
+  save();
+  var done=function(msg){ toast(msg); if(currentView==="lainnya") render(); };
+  if("serviceWorker" in navigator && navigator.serviceWorker.getRegistration){
+    navigator.serviceWorker.getRegistration().then(function(reg){
+      if(reg && reg.update){
+        reg.update().then(function(){ done("↻ Cek update selesai — Daily Report v"+APP_VERSION+" (terbaru di perangkat ini)."); })
+        .catch(function(){ done("↻ Sedang offline — tetap di v"+APP_VERSION+", update dicek lagi saat online."); });
+      }else{
+        done("↻ Daily Report v"+APP_VERSION+" — buka saat online untuk menerima versi terbaru.");
+      }
+    }).catch(function(){ done("↻ Daily Report v"+APP_VERSION+"."); });
+  }else{
+    done("↻ Daily Report v"+APP_VERSION+" — buka saat online untuk menerima versi terbaru.");
+  }
+}
+
+/* ================= MODAL / FORM ================= */
+function openSheet(html){
+  document.getElementById("sheet").innerHTML=html;
+  document.getElementById("overlay").classList.add("open");
+}
+function closeSheet(){ document.getElementById("overlay").classList.remove("open"); }
+document.getElementById("overlay").addEventListener("click",function(e){
+  if(e.target===this) closeSheet();
+});
+function sheetHead(title,sub){
+  return '<button class="close-x" data-action="tutup-sheet" type="button" aria-label="Tutup">✕</button><h3>'+title+'</h3>'+
+    (sub?'<p class="small muted" style="margin-bottom:14px;line-height:1.6">'+sub+'</p>':"");
+}
+function confirmSheet(title,desc,btnLabel,onOk){
+  openSheet(sheetHead(title,desc)+
+    '<div class="row"><button class="btn btn-danger" id="confirmOk" type="button">'+btnLabel+'</button>'+
+    '<button class="btn" data-action="tutup-sheet" type="button">Batal</button></div>');
+  document.getElementById("confirmOk").addEventListener("click",function(){ closeSheet(); onOk(); });
+  bindActions(document.getElementById("sheet"));
+}
+function formKegiatan(k){
+  var isNew=!k;
+  k=k||{judul:"",tglMulai:todayISO(),tglSelesai:todayISO(),wilayah:"",perusahaan:"",divisi:"",pj:"",tim:"",jenis:JENIS[0],tujuan:"",status:"Persiapan"};
+  openSheet(sheetHead(isNew?"＋ Tambah Kegiatan":"✏️ Edit Identitas Kegiatan","Identitas menjadi kepala laporan Daily Report.")+
+  '<form id="formKegiatan"><div class="form-grid">'+
+    fld("Judul kegiatan *",'<input type="text" name="judul" required value="'+esc(k.judul)+'" placeholder="mis. Observasi Kebun Sawit Blok A">',"full")+
+    fld("Tanggal mulai *",'<input type="date" name="tglMulai" required value="'+esc(k.tglMulai)+'">')+
+    fld("Tanggal selesai *",'<input type="date" name="tglSelesai" required value="'+esc(k.tglSelesai)+'">')+
+    fld("Wilayah",'<input type="text" name="wilayah" value="'+esc(k.wilayah)+'">')+
+    fld("Perusahaan / kebun",'<input type="text" name="perusahaan" value="'+esc(k.perusahaan)+'">')+
+    fld("Divisi",'<input type="text" name="divisi" value="'+esc(k.divisi)+'">')+
+    fld("Penanggung jawab",'<input type="text" name="pj" value="'+esc(k.pj)+'">')+
+    fld("Tim pelaksana",'<input type="text" name="tim" value="'+esc(k.tim)+'">',"full")+
+    fld("Jenis kegiatan",'<select name="jenis">'+JENIS.map(function(j){return '<option'+(j===k.jenis?" selected":"")+'>'+j+'</option>';}).join("")+'</select>')+
+    fld("Status",'<select name="status">'+["Persiapan","Berlangsung","Selesai"].map(function(s){return '<option'+(s===k.status?" selected":"")+'>'+s+'</option>';}).join("")+'</select>')+
+    fld("Tujuan kegiatan",'<textarea name="tujuan">'+esc(k.tujuan)+'</textarea>',"full")+
+  '</div><div class="row"><button class="btn btn-primary" type="submit">💾 '+(isNew?"Buat Kegiatan":"Simpan")+'</button>'+
+  '<button class="btn" data-action="tutup-sheet" type="button">Batal</button></div></form>');
+  bindActions(document.getElementById("sheet"));
+  document.getElementById("formKegiatan").addEventListener("submit",function(e){
+    e.preventDefault();
+    var fd=new FormData(this), data={};
+    ["judul","tglMulai","tglSelesai","wilayah","perusahaan","divisi","pj","tim","jenis","status","tujuan"].forEach(function(f){data[f]=String(fd.get(f)||"").trim();});
+    if(data.tglSelesai<data.tglMulai){ toast("⚠️ Tanggal selesai tidak boleh sebelum tanggal mulai."); return; }
+    if(isNew){
+      var nk=Object.assign({id:uid(),mulaiAt:"",selesaiAt:"",rencana:[],aktivitas:[],evaluasi:[]},data);
+      state.kegiatan.unshift(nk); state.activeId=nk.id;
+      save("✅ Kegiatan dibuat. Lanjut isi rencana harian di Persiapan.");
+      closeSheet(); go("persiapan");
+    }else{
+      Object.assign(k,data); save("✅ Identitas kegiatan disimpan."); closeSheet(); render();
+    }
+  });
+}
+function formRencana(k,r){
+  var isNew=!r;
+  r=r||{tanggal:todayISO(),rencana:"",target:"",pic:""};
+  openSheet(sheetHead(isNew?"＋ Tambah Rencana Harian":"✏️ Edit Rencana Harian","Satu rencana untuk satu tanggal kegiatan.")+
+  '<form id="formRencana"><div class="form-grid">'+
+    fld("Tanggal *",'<input type="date" name="tanggal" required value="'+esc(r.tanggal)+'">')+
+    fld("PIC",'<input type="text" name="pic" value="'+esc(r.pic)+'" placeholder="Penanggung jawab rencana">')+
+    fld("Rencana *",'<textarea name="rencana" required placeholder="mis. Observasi blok A01–A03, 15 pokok/blok">'+esc(r.rencana)+'</textarea>',"full")+
+    fld("Target",'<input type="text" name="target" value="'+esc(r.target)+'" placeholder="mis. 3 blok terobservasi">',"full")+
+  '</div><div class="row"><button class="btn btn-primary" type="submit">💾 Simpan Rencana</button>'+
+  '<button class="btn" data-action="tutup-sheet" type="button">Batal</button></div></form>');
+  bindActions(document.getElementById("sheet"));
+  document.getElementById("formRencana").addEventListener("submit",function(e){
+    e.preventDefault();
+    var fd=new FormData(this);
+    var data={tanggal:String(fd.get("tanggal")),rencana:String(fd.get("rencana")||"").trim(),
+      target:String(fd.get("target")||"").trim(),pic:String(fd.get("pic")||"").trim()};
+    if(isNew) k.rencana.push(Object.assign({id:uid()},data)); else Object.assign(r,data);
+    save("✅ Rencana harian disimpan."); closeSheet(); render();
+  });
+}
+function formAktivitas(k,a){
+  var isNew=!a;
+  a=a||{tanggal:todayISO(),jamMulai:nowTime(),jamSelesai:"",kategori:KATEGORI[0],judul:"",hasil:"",kesimpulan:"",saran:"",lokasi:"",pic:"",foto:null,fotoNama:""};
+  var fotoData=a.foto||null, fotoNama=a.fotoNama||"";
+  openSheet(sheetHead(isNew?"＋ Tambah Aktivitas":"✏️ Edit Aktivitas","Realisasi aktivitas lapangan. Foto bisa dari kamera atau galeri, otomatis diperkecil agar hemat penyimpanan.")+
+  '<form id="formAktivitas"><div class="form-grid">'+
+    fld("Tanggal *",'<input type="date" name="tanggal" required value="'+esc(a.tanggal)+'">')+
+    fld("Kategori",'<select name="kategori">'+KATEGORI.map(function(c){return '<option'+(c===a.kategori?" selected":"")+'>'+c+'</option>';}).join("")+'</select>')+
+    fld("Jam mulai *",'<input type="time" name="jamMulai" required value="'+esc(a.jamMulai)+'">')+
+    fld("Jam selesai *",'<input type="time" name="jamSelesai" required value="'+esc(a.jamSelesai)+'">')+
+    fld("Judul aktivitas *",'<input type="text" name="judul" required value="'+esc(a.judul)+'" placeholder="mis. Observasi blok A01–A03">',"full")+
+    fld("Hasil",'<textarea name="hasil" placeholder="Hasil/temuan aktivitas">'+esc(a.hasil)+'</textarea>',"full")+
+    fld("Kesimpulan",'<textarea name="kesimpulan" placeholder="Kesimpulan dari hasil">'+esc(a.kesimpulan)+'</textarea>',"full")+
+    fld("Saran",'<textarea name="saran" placeholder="Saran tindak lanjut">'+esc(a.saran)+'</textarea>',"full")+
+    fld("Lokasi aktual",'<input type="text" name="lokasi" value="'+esc(a.lokasi)+'" placeholder="mis. Blok A02, titik sampel 3">')+
+    fld("PIC",'<input type="text" name="pic" value="'+esc(a.pic)+'" placeholder="Pelaksana aktivitas">')+
+    '<label class="f full"><span>Foto aktivitas (kamera / galeri)</span>'+
+    '<input type="file" id="fotoInput" accept="image/*" capture="environment">'+
+    '<span class="hint">Di HP akan menawarkan kamera. Untuk memilih dari galeri, gunakan pilihan galeri pada pemilih file.</span>'+
+    '<span id="fotoPreviewWrap">'+(fotoData?'<img class="foto-preview" src="'+fotoData+'" alt="Foto aktivitas">':"")+'</span></label>'+
+  '</div><div class="row"><button class="btn btn-primary" type="submit">💾 Simpan Aktivitas</button>'+
+  (fotoData?'<button class="btn btn-danger" id="hapusFoto" type="button">Hapus Foto</button>':"")+
+  '<button class="btn" data-action="tutup-sheet" type="button">Batal</button></div></form>');
+  bindActions(document.getElementById("sheet"));
+  document.getElementById("fotoInput").addEventListener("change",function(){
+    var file=this.files&&this.files[0]; if(!file) return;
+    fotoNama=file.name;
+    var reader=new FileReader();
+    reader.onload=function(){
+      var img=new Image();
+      img.onload=function(){
+        var max=1000, scale=Math.min(1,max/Math.max(img.width,img.height));
+        var cv=document.createElement("canvas");
+        cv.width=Math.round(img.width*scale); cv.height=Math.round(img.height*scale);
+        cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
+        fotoData=cv.toDataURL("image/jpeg",0.78);
+        document.getElementById("fotoPreviewWrap").innerHTML='<img class="foto-preview" src="'+fotoData+'" alt="Foto aktivitas">';
+        toast("📷 Foto siap disimpan bersama aktivitas.");
+      };
+      img.src=reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+  var hf=document.getElementById("hapusFoto");
+  if(hf) hf.addEventListener("click",function(){
+    fotoData=null; fotoNama="";
+    document.getElementById("fotoPreviewWrap").innerHTML="";
+    hf.remove(); toast("Foto dihapus dari aktivitas (simpan untuk menerapkan).");
+  });
+  document.getElementById("formAktivitas").addEventListener("submit",function(e){
+    e.preventDefault();
+    var fd=new FormData(this);
+    var data={tanggal:String(fd.get("tanggal")),jamMulai:String(fd.get("jamMulai")),jamSelesai:String(fd.get("jamSelesai")),
+      kategori:String(fd.get("kategori")),judul:String(fd.get("judul")||"").trim(),
+      hasil:String(fd.get("hasil")||"").trim(),kesimpulan:String(fd.get("kesimpulan")||"").trim(),
+      saran:String(fd.get("saran")||"").trim(),lokasi:String(fd.get("lokasi")||"").trim(),
+      pic:String(fd.get("pic")||"").trim(),foto:fotoData,fotoNama:fotoNama};
+    if(data.jamSelesai<=data.jamMulai){ toast("⚠️ Jam selesai harus setelah jam mulai."); return; }
+    if(isNew) k.aktivitas.push(Object.assign({id:uid()},data)); else Object.assign(a,data);
+    if(k.status==="Persiapan"){ k.status="Berlangsung"; if(!k.mulaiAt) k.mulaiAt=data.tanggal+" "+data.jamMulai; }
+    save("✅ Aktivitas disimpan (autosave)."); closeSheet(); render();
+  });
+}
+function formEvaluasi(k,e){
+  var isNew=!e;
+  e=e||{tanggal:todayISO(),status:STATUS_EVAL[0],catatan:"",kendala:"",tindakLanjut:""};
+  openSheet(sheetHead(isNew?"＋ Tambah Evaluasi Harian":"✏️ Edit Evaluasi Harian","Nilai ketercapaian rencana pada tanggal tersebut.")+
+  '<form id="formEvaluasi"><div class="form-grid">'+
+    fld("Tanggal *",'<input type="date" name="tanggal" required value="'+esc(e.tanggal)+'">')+
+    fld("Status ketercapaian",'<select name="status">'+STATUS_EVAL.map(function(s){return '<option'+(s===e.status?" selected":"")+'>'+s+'</option>';}).join("")+'</select>')+
+    fld("Catatan evaluasi",'<textarea name="catatan" placeholder="Ringkasan capaian hari ini">'+esc(e.catatan)+'</textarea>',"full")+
+    fld("Kendala",'<textarea name="kendala" placeholder="Kendala yang dihadapi (bila ada)">'+esc(e.kendala)+'</textarea>',"full")+
+    fld("Tindak lanjut",'<textarea name="tindakLanjut" placeholder="Langkah berikutnya">'+esc(e.tindakLanjut)+'</textarea>',"full")+
+  '</div><div class="row"><button class="btn btn-primary" type="submit">💾 Simpan Evaluasi</button>'+
+  '<button class="btn" data-action="tutup-sheet" type="button">Batal</button></div></form>');
+  bindActions(document.getElementById("sheet"));
+  document.getElementById("formEvaluasi").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var fd=new FormData(this);
+    var data={tanggal:String(fd.get("tanggal")),status:String(fd.get("status")),
+      catatan:String(fd.get("catatan")||"").trim(),kendala:String(fd.get("kendala")||"").trim(),
+      tindakLanjut:String(fd.get("tindakLanjut")||"").trim()};
+    if(isNew){
+      var dup=k.evaluasi.filter(function(x){return x.tanggal===data.tanggal;})[0];
+      if(dup){ toast("⚠️ Evaluasi tanggal itu sudah ada — edit evaluasi yang ada."); return; }
+      k.evaluasi.push(Object.assign({id:uid()},data));
+    }else Object.assign(e,data);
+    save("✅ Evaluasi harian disimpan."); closeSheet(); render();
+  });
+}
+function previewRestore(data,checksumVal,sourceLabel){
+  var valid=data&&Array.isArray(data.kegiatan);
+  if(!valid){ toast("⚠️ File backup tidak valid untuk Daily Report."); return; }
+  var daftar=data.kegiatan.map(function(k){
+    return '<li><b>'+esc(k.judul)+'</b> — '+fmtTglSingkat(k.tglMulai)+' s/d '+fmtTglSingkat(k.tglSelesai)+
+      ' · '+k.rencana.length+' rencana · '+k.aktivitas.length+' aktivitas · '+k.evaluasi.length+' evaluasi</li>';
+  }).join("");
+  openSheet(sheetHead("👁️ Preview Backup — "+esc(sourceLabel),
+    "Periksa isi backup sebelum memulihkan. Data saat ini ("+ringkasanData(state)+") akan diganti seluruhnya.")+
+    '<dl class="kv">'+kv("Isi backup",ringkasanData(data))+
+    kv("Checksum",checksumVal?checksumVal:"(tidak ada di file)")+'</dl>'+
+    (daftar?'<ul class="small" style="line-height:1.9;padding-left:18px">'+daftar+'</ul>':'<p class="small muted">Backup kosong (0 kegiatan).</p>')+
+    '<div class="row" style="margin-top:14px"><button class="btn btn-primary" id="restoreOk" type="button">Pulihkan Data Ini</button>'+
+    '<button class="btn" data-action="tutup-sheet" type="button">Batal</button></div>');
+  bindActions(document.getElementById("sheet"));
+  document.getElementById("restoreOk").addEventListener("click",function(){
+    state=data;
+    if(!state.checklist) state.checklist={};
+    if(!activeKegiatan()&&state.kegiatan.length) state.activeId=state.kegiatan[0].id;
+    save("✅ Backup dipulihkan: "+ringkasanData(state)+".");
+    closeSheet(); go("beranda");
+  });
+}
+
+/* ================= AKSI ================= */
+function bindActions(root){
+  Array.prototype.forEach.call(root.querySelectorAll("[data-action]"),function(el){
+    if(el.dataset.bound) return; el.dataset.bound="1";
+    el.addEventListener("click",function(ev){
+      var act=el.getAttribute("data-action"), id=el.getAttribute("data-id");
+      var k=activeKegiatan();
+      if(act!=="pilih-kegiatan") ev.stopPropagation();
+      switch(act){
+        case "goto": go(el.getAttribute("data-view")); break;
+        case "tutup-sheet": closeSheet(); break;
+        case "cek-update": cekUpdate(); break;
+        case "tambah-kegiatan": formKegiatan(null); break;
+        case "edit-kegiatan": {
+          var kk=state.kegiatan.filter(function(x){return x.id===id;})[0];
+          if(kk) formKegiatan(kk); break; }
+        case "pilih-kegiatan":
+          if(ev.target.closest("button") && ev.target.closest("button")!==el) break;
+          state.activeId=id; save(); go("persiapan"); break;
+        case "hapus-kegiatan": {
+          var kh=state.kegiatan.filter(function(x){return x.id===id;})[0];
+          if(kh) confirmSheet("🗑️ Hapus kegiatan?","“"+esc(kh.judul)+"” beserta rencana, aktivitas, foto, dan evaluasinya akan dihapus dari perangkat ini.","Ya, Hapus",function(){
+            state.kegiatan=state.kegiatan.filter(function(x){return x.id!==id;});
+            if(state.activeId===id) state.activeId=state.kegiatan.length?state.kegiatan[0].id:null;
+            save("🗑️ Kegiatan dihapus."); render();
+          }); break; }
+        case "mulai-kegiatan":
+          if(k){ k.status="Berlangsung"; k.mulaiAt=todayISO()+" "+nowTime(); k.selesaiAt="";
+            save("▶ Kegiatan dimulai "+k.mulaiAt+". Selamat bekerja di lapangan!"); render(); } break;
+        case "selesai-kegiatan":
+          if(k) confirmSheet("■ Selesaikan kegiatan?","Kegiatan “"+esc(k.judul)+"” ditandai selesai. Data tetap bisa diedit dan diekspor setelahnya.","Ya, Selesaikan",function(){
+            k.status="Selesai"; k.selesaiAt=todayISO()+" "+nowTime();
+            save("✓ Kegiatan selesai "+k.selesaiAt+". Lanjut evaluasi & ekspor laporan."); render();
+          }); break;
+        case "tambah-rencana": if(k) formRencana(k,null); break;
+        case "edit-rencana": if(k) formRencana(k,k.rencana.filter(function(x){return x.id===id;})[0]); break;
+        case "hapus-rencana":
+          if(k) confirmSheet("🗑️ Hapus rencana?","Rencana harian ini akan dihapus.","Ya, Hapus",function(){
+            k.rencana=k.rencana.filter(function(x){return x.id!==id;}); save("🗑️ Rencana dihapus."); render();
+          }); break;
+        case "tambah-aktivitas": if(k) formAktivitas(k,null); break;
+        case "edit-aktivitas": if(k) formAktivitas(k,k.aktivitas.filter(function(x){return x.id===id;})[0]); break;
+        case "hapus-aktivitas":
+          if(k) confirmSheet("🗑️ Hapus aktivitas?","Aktivitas beserta fotonya akan dihapus.","Ya, Hapus",function(){
+            k.aktivitas=k.aktivitas.filter(function(x){return x.id!==id;}); save("🗑️ Aktivitas dihapus."); render();
+          }); break;
+        case "tambah-evaluasi": if(k) formEvaluasi(k,null); break;
+        case "edit-evaluasi": if(k) formEvaluasi(k,k.evaluasi.filter(function(x){return x.id===id;})[0]); break;
+        case "hapus-evaluasi":
+          if(k) confirmSheet("🗑️ Hapus evaluasi?","Evaluasi harian ini akan dihapus.","Ya, Hapus",function(){
+            k.evaluasi=k.evaluasi.filter(function(x){return x.id!==id;}); save("🗑️ Evaluasi dihapus."); render();
+          }); break;
+        case "export-pdf": exportPDF(); break;
+        case "export-word": exportWord(); break;
+        case "export-json": exportJSON(); break;
+        case "export-zip": exportZIP(); break;
+        case "preview-laporan":
+          if(k){ openSheet(sheetHead("👁️ Pratinjau Laporan","Isi yang sama dengan ekspor Word/ZIP (PDF versi teks).")+
+            '<div class="report-preview">'+reportHTML(k,false)+'</div>'+
+            '<div class="row" style="margin-top:14px"><button class="btn btn-primary" data-action="export-pdf" type="button">📄 Unduh PDF</button>'+
+            '<button class="btn" data-action="export-word" type="button">📝 Unduh Word</button>'+
+            '<button class="btn" data-action="tutup-sheet" type="button">Tutup</button></div>');
+            bindActions(document.getElementById("sheet")); } break;
+        case "backup-download": {
+          var payload=JSON.stringify(state);
+          checksum(payload).then(function(cs){
+            var file={app:"daily-report",version:APP_VERSION,exportedAt:new Date().toISOString(),checksum:cs,data:state};
+            downloadBlob(new Blob([JSON.stringify(file,null,2)],{type:"application/json"}),
+              "backup-daily-report-"+todayISO()+".json");
+            toast("💾 Backup diunduh (checksum "+cs.slice(0,12)+"…).");
+          }); break; }
+        case "snapshot-buat": {
+          var payload2=JSON.stringify(state);
+          checksum(payload2).then(function(cs){
+            var snaps=loadSnapshots();
+            snaps.unshift({id:uid(),label:"Snapshot "+fmtTglSingkat(todayISO())+" "+nowTime(),
+              at:fmtTgl(todayISO())+" "+nowTime()+" WIB",checksum:cs,
+              ringkasan:ringkasanData(state),data:JSON.parse(payload2)});
+            if(saveSnapshots(snaps)){ toast("📸 Snapshot lokal dibuat (maks. 5 tersimpan)."); render(); }
+          }); break; }
+        case "snapshot-preview": {
+          var snap=loadSnapshots().filter(function(s){return s.id===id;})[0];
+          if(snap){
+            checksum(JSON.stringify(snap.data)).then(function(cs){
+              if(cs!==snap.checksum){ toast("⚠️ Checksum snapshot tidak cocok — snapshot mungkin rusak."); return; }
+              previewRestore(snap.data,cs,snap.label);
+            });
+          } break; }
+        case "snapshot-hapus":
+          confirmSheet("🗑️ Hapus snapshot?","Snapshot lokal ini akan dihapus. Data aktif tidak berubah.","Ya, Hapus",function(){
+            saveSnapshots(loadSnapshots().filter(function(s){return s.id!==id;}));
+            toast("🗑️ Snapshot dihapus."); render();
+          }); break;
+        case "reset-kosong":
+          confirmSheet("⚠️ Reset kosongkan semua data?",
+            "Seluruh kegiatan, rencana, aktivitas, foto, evaluasi, checklist, dan snapshot lokal akan dikosongkan menjadi nol. Tindakan ini tidak bisa dibatalkan — unduh backup dulu bila perlu.",
+            "Ya, Reset Kosong",function(){
+              state={version:APP_VERSION,kegiatan:[],activeId:null,checklist:{},lastUpdateCheck:state.lastUpdateCheck||""};
+              try{ localStorage.removeItem(LS_SNAP); }catch(e){}
+              save("🧹 Semua data dikosongkan. Siap diisi data asli."); go("beranda");
+            }); break;
+      }
+    });
+  });
+}
+function bindView(){
+  bindActions(document.getElementById("view"));
+  var sel=document.getElementById("kegiatanSelect");
+  if(sel) sel.addEventListener("change",function(){
+    state.activeId=this.value; save(); render();
+    toast("Kegiatan aktif: "+activeKegiatan().judul);
+  });
+  var fi=document.getElementById("formIdentitas");
+  if(fi) fi.addEventListener("submit",function(e){
+    e.preventDefault();
+    var k=activeKegiatan(); if(!k) return;
+    var fd=new FormData(this);
+    ["judul","tglMulai","tglSelesai","wilayah","perusahaan","divisi","pj","tim","jenis","status","tujuan"].forEach(function(f){
+      k[f]=String(fd.get(f)||"").trim();
+    });
+    if(k.tglSelesai<k.tglMulai){ toast("⚠️ Tanggal selesai tidak boleh sebelum tanggal mulai."); return; }
+    save("✅ Identitas kegiatan disimpan."); render();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-checklist]"),function(s){
+    s.addEventListener("change",function(){
+      state.checklist[this.getAttribute("data-checklist")]=this.value;
+      save("✅ Checklist uji diperbarui: "+this.value+".");
+    });
+  });
+  var rf=document.getElementById("restoreFile");
+  if(rf) rf.addEventListener("change",function(){
+    var file=this.files&&this.files[0]; if(!file) return;
+    var reader=new FileReader();
+    reader.onload=function(){
+      try{
+        var parsed=JSON.parse(reader.result);
+        if(parsed && parsed.app==="daily-report" && parsed.data){
+          checksum(JSON.stringify(parsed.data)).then(function(cs){
+            if(parsed.checksum && cs!==parsed.checksum){
+              toast("⚠️ Checksum tidak cocok — file backup rusak/berubah, pemulihan dibatalkan.");
+              return;
+            }
+            previewRestore(parsed.data,cs,file.name);
+          });
+        }else if(parsed && Array.isArray(parsed.kegiatan)){
+          previewRestore(parsed,"",file.name);
+        }else{
+          toast("⚠️ File bukan backup Daily Report yang valid.");
+        }
+      }catch(err){ toast("⚠️ File backup tidak bisa dibaca (JSON tidak valid)."); }
+    };
+    reader.readAsText(file);
+    this.value="";
+  });
+}
+
+/* ================= INIT ================= */
+document.getElementById("verBadge").textContent="v"+APP_VERSION;
+document.getElementById("btnCekUpdateTop").addEventListener("click",cekUpdate);
+renderNav();
+render();
+if(state.seeded){
+  state.seeded=false; save();
+  setTimeout(function(){ toast("👋 Data CONTOH fiktif dimuat — nilai dulu, lalu reset kosong di Lainnya."); },600);
+}
+</script>
+<script>
+if('serviceWorker' in navigator){let refreshing=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!refreshing){refreshing=true;location.reload();}});window.addEventListener('load',async()=>{try{const reg=await navigator.serviceWorker.register('sw.js');const check=()=>reg.update().catch(()=>{});check();setInterval(check,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});reg.addEventListener('updatefound',()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)w.postMessage({type:'SKIP_WAITING'});});});}catch(e){}});}
+</script></body>
+</html>
