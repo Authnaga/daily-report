@@ -191,7 +191,7 @@ nav.bottom button.active{color:var(--green);background:var(--soft)}
       <h1>Daily Report</h1>
       <div class="sub">Laporan kegiatan harian agronomis</div>
     </div>
-    <span class="ver-badge" id="verBadge">v1.2.0</span>
+    <span class="ver-badge" id="verBadge">v1.2.1</span>
     <div class="top-actions">
       <span class="autosave"><span class="dot"></span><span id="autosaveTxt">Autosave aktif</span></span>
       <button class="btn btn-ghost-light btn-sm" id="btnCekUpdateTop" type="button">↻ Cek Update</button>
@@ -214,14 +214,16 @@ nav.bottom button.active{color:var(--green);background:var(--soft)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 "use strict";
-/* ================= Daily Report v1.2.0 =================
+/* ================= Daily Report v1.2.1 =================
+   v1.2.1: data awal kosong (tanpa data contoh fiktif); data lokal
+   lama yang sudah tersimpan tidak dihapus otomatis.
    v1.2.0: fitur Daily Report 1.0 (Drive) yang kurang — impor JSON
    perencanaan Excel + pratinjau, rencana terkait/tuntas, target capaian,
    PIC aktual, selesai hari berikutnya, ekspor JSON hasil yang bisa
    dipulihkan. Output laporan tetap Desain A Formal Kop Hijau (v1.1.0).
    Sistem mandiri tanpa login. Data tersimpan lokal di perangkat
-   (localStorage). Data awal adalah CONTOH fiktif. */
-var APP_VERSION = "1.2.0";
+   (localStorage). Pertama dibuka kosong, siap tambah kegiatan. */
+var APP_VERSION = "1.2.1";
 var LS_KEY = "daily-report-v1";
 var LS_SNAP = "daily-report-snapshots-v1";
 var KATEGORI = ["Observasi Lapangan","Diskusi / Rapat","Perjalanan","Administrasi / Laporan","Pelatihan / Sosialisasi","Pengambilan Sampel","Lainnya"];
@@ -350,6 +352,7 @@ function normalizeState(s){
   if(!s.kegiatan.some(function(k){return k.id===s.activeId;}))
     s.activeId=s.kegiatan.length?s.kegiatan[0].id:null;
   s.version=APP_VERSION;
+  delete s.seeded;
   return s;
 }
 /* Paket schema "rundown-offline/1" (Daily Report 1.0 / ekspor Excel) -> kegiatan */
@@ -431,58 +434,23 @@ function parsePlanningJSON(p){
   return keg;
 }
 
-/* ---------- data contoh fiktif ---------- */
-function seedState(){
-  var k1 = {
-    id: uid(), judul:"CONTOH — Observasi & Pendampingan Kebun Sawit Blok A",
-    tglMulai:"2026-12-15", tglSelesai:"2026-12-17",
-    wilayah:"Sumatera Barat", perusahaan:"PT Contoh Agro Sejahtera (fiktif)", divisi:"Agronomi Wilayah",
-    pj:"Agronomis Wilayah Sumbar", tim:"Agronomis, Mandor Kebun, Asisten Afdeling",
-    jenis:"Observasi Kebun",
-    tujuan:"Menilai kondisi tanaman, defisiensi hara, dan kesiapan pemupukan semester berikutnya, lalu menyusun rekomendasi tindak lanjut.",
-    status:"Berlangsung", mulaiAt:"2026-12-15 07:30", selesaiAt:"",
-    rencana:[
-      {id:uid(),tanggal:"2026-12-15",rencana:"Briefing pembuka dan observasi blok A01–A03 (titik sampel 15 pokok/blok)",target:"3 blok terobservasi",pic:"Agronomis"},
-      {id:uid(),tanggal:"2026-12-16",rencana:"Observasi blok A04–A06 dan pengambilan sampel daun/tanah",target:"3 blok + sampel terkirim",pic:"Agronomis & Mandor"},
-      {id:uid(),tanggal:"2026-12-17",rencana:"Diskusi hasil sementara, penyusunan rekomendasi, dan penutupan",target:"Rekomendasi disepakati",pic:"Agronomis"}
-    ],
-    aktivitas:[
-      {id:uid(),tanggal:"2026-12-15",jamMulai:"07:30",jamSelesai:"08:15",kategori:"Diskusi / Rapat",judul:"Briefing pembuka dengan tim kebun",hasil:"Metode observasi dan pembagian titik sampel disepakati. Peta blok dan data populasi diterima dari asisten afdeling.",kesimpulan:"Tim siap, data dasar lengkap.",saran:"Siapkan label sampel dan GPS untuk hari kedua.",lokasi:"Kantor Afdeling (contoh)",pic:"Agronomis",foto:null,fotoNama:""},
-      {id:uid(),tanggal:"2026-12-15",jamMulai:"08:30",jamSelesai:"12:00",kategori:"Observasi Lapangan",judul:"Observasi blok A01–A03",hasil:"Gejala defisiensi Mg tampak pada pelepah tua di A02. Gulma lunak terkendali, piringan bersih. Buah hitam dominan, bakal buah cukup.",kesimpulan:"Kondisi umum baik, perhatian pada Mg dan drainase A03.",saran:"Tambahkan dolomit/kieserite sesuai rekomendasi; bersihkan parit A03.",lokasi:"Blok A01–A03 (contoh)",pic:"Agronomis & Mandor",foto:null,fotoNama:""},
-      {id:uid(),tanggal:"2026-12-15",jamMulai:"13:00",jamSelesai:"15:30",kategori:"Administrasi / Laporan",judul:"Pengolahan data observasi hari pertama",hasil:"Data titik sampel direkap, foto diberi keterangan, draf evaluasi sementara disusun.",kesimpulan:"Rekap hari pertama selesai.",saran:"Lanjutkan observasi A04–A06 besok pagi.",lokasi:"Kantor Afdeling (contoh)",pic:"Agronomis",foto:null,fotoNama:""},
-      {id:uid(),tanggal:"2026-12-16",jamMulai:"07:45",jamSelesai:"11:30",kategori:"Observasi Lapangan",judul:"Observasi blok A04–A06",hasil:"SPH aktual sesuai data. Tandan buah segar siap panen merata, brondolan terkumpul baik.",kesimpulan:"Produktivitas blok A04–A06 stabil.",saran:"Pertahankan rotasi panen 7 hari.",lokasi:"Blok A04–A06 (contoh)",pic:"Agronomis & Mandor",foto:null,fotoNama:""},
-      {id:uid(),tanggal:"2026-12-16",jamMulai:"11:30",jamSelesai:"12:15",kategori:"Pengambilan Sampel",judul:"Pengambilan sampel daun dan tanah",hasil:"Sampel daun pelepah 17 dan tanah 0–30 cm diambil dari 6 blok, diberi label kode.",kesimpulan:"Sampel lengkap dan siap kirim.",saran:"Kirim ke lab hari yang sama, catat di Inventaris Sampel.",lokasi:"Blok A01–A06 (contoh)",pic:"Mandor Kebun",foto:null,fotoNama:""}
-    ],
-    evaluasi:[
-      {id:uid(),tanggal:"2026-12-15",status:"Tercapai",catatan:"Briefing dan observasi 3 blok selesai sesuai rencana.",kendala:"Hujan ringan pukul 11.00, observasi sempat jeda 20 menit.",tindakLanjut:"Observasi A04–A06 dan sampel daun/tanah besok."},
-      {id:uid(),tanggal:"2026-12-16",status:"Sebagian",catatan:"Observasi dan sampel selesai, diskusi hasil digeser ke hari ketiga.",kendala:"Asisten afdeling berhalangan hadir sore hari.",tindakLanjut:"Diskusi rekomendasi dan penutupan 17 Des pagi."}
-    ]
-  };
-  k1.excelId="";
-  k1.realisasiHarian=[
-    {id:uid(),tanggal:"2026-12-15",topik:"Briefing dan observasi blok A01–A03",targetCapaian:"3 blok terobservasi, titik defisiensi Mg dan drainase terpetakan"},
-    {id:uid(),tanggal:"2026-12-16",topik:"Observasi blok A04–A06 dan pengambilan sampel",targetCapaian:"3 blok terobservasi dan sampel daun/tanah terkirim ke lab"}
-  ];
-  k1.aktivitas[0].rencanaId=k1.rencana[0].id;
-  k1.aktivitas[1].rencanaId=k1.rencana[0].id;
-  k1.aktivitas[1].targetCapaian="3 blok terobservasi dengan titik sampel lengkap";
-  k1.aktivitas[3].rencanaId=k1.rencana[1].id;
-  k1.aktivitas[4].rencanaId=k1.rencana[1].id;
-  k1.aktivitas[4].rencanaTuntas=true;
-  k1.aktivitas[4].targetCapaian="Sampel 6 blok berlabel dan siap kirim";
-  normalizeKegiatan(k1);
-  return { version:APP_VERSION, kegiatan:[k1], activeId:k1.id, checklist:{}, lastUpdateCheck:"", seeded:true };
+/* ---------- data awal: kosong ---------- */
+function stateKosong(){
+  return { version:APP_VERSION, kegiatan:[], activeId:null, checklist:{}, lastUpdateCheck:"" };
 }
 
 var state = load();
 function load(){
+  var raw = null;
   try{
-    var raw = localStorage.getItem(LS_KEY);
+    raw = localStorage.getItem(LS_KEY);
     if(raw){ var s = JSON.parse(raw); if(s && Array.isArray(s.kegiatan)) return normalizeState(s); }
   }catch(e){}
-  var s = seedState();
-  try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
-  return s;
+  /* Pertama dibuka: kosong siap tambah kegiatan. Data lokal lama
+     yang valid di atas tetap dimuat apa adanya, tidak dihapus. */
+  var kosong = stateKosong();
+  if(!raw){ try{ localStorage.setItem(LS_KEY, JSON.stringify(kosong)); }catch(e){} }
+  return kosong;
 }
 function save(msg){
   try{
@@ -621,7 +589,7 @@ function viewBeranda(){
     '<b>3. Evaluasi</b> — ketercapaian per hari &nbsp;→&nbsp; '+
     '<b>4. Rekap</b> — rencana vs realisasi &nbsp;→&nbsp; '+
     '<b>5. Ekspor</b> — PDF / Word / JSON / ZIP foto.</p>'+
-    '<p class="small muted" style="margin-top:8px;line-height:1.7">Tanpa login. Data tersimpan otomatis (autosave) di perangkat ini. Data awal berlabel CONTOH adalah fiktif — hapus atau reset kosong di menu Lainnya sebelum memakai data asli.</p></div>';
+    '<p class="small muted" style="margin-top:8px;line-height:1.7">Tanpa login. Data tersimpan otomatis (autosave) di perangkat ini. Mulai dari kosong: tambah kegiatan baru atau impor JSON perencanaan dari Excel di menu Persiapan.</p></div>';
   return html;
 }
 function stat(n,l){ return '<div class="stat"><div class="num">'+n+'</div><div class="lbl">'+l+'</div></div>'; }
@@ -1564,7 +1532,7 @@ function viewLainnya(){
     '<span class="small muted">Saat online, versi terbaru terpasang otomatis pada pembukaan berikutnya.</span></div></div>';
 
   html+='<div class="card" style="border-color:#e3b3aa"><h3 style="color:var(--red)">⚠️ Reset Kosong</h3>'+
-    '<p class="small" style="line-height:1.7">Mengosongkan <b>semua</b> kegiatan, rencana, aktivitas, foto, evaluasi, checklist, dan snapshot lokal. Gunakan setelah data contoh dinilai, sebelum mengisi data asli. Buat backup dulu bila data masih diperlukan.</p>'+
+    '<p class="small" style="line-height:1.7">Mengosongkan <b>semua</b> kegiatan, rencana, aktivitas, foto, evaluasi, checklist, dan snapshot lokal kembali ke nol. Buat backup dulu bila data masih diperlukan.</p>'+
     '<div class="row" style="margin-top:12px"><button class="btn btn-danger" data-action="reset-kosong" type="button">🗑️ Reset Kosongkan Semua Data</button></div></div>';
   return html;
 }
@@ -2095,10 +2063,6 @@ document.getElementById("verBadge").textContent="v"+APP_VERSION;
 document.getElementById("btnCekUpdateTop").addEventListener("click",cekUpdate);
 renderNav();
 render();
-if(state.seeded){
-  state.seeded=false; save();
-  setTimeout(function(){ toast("👋 Data CONTOH fiktif dimuat — nilai dulu, lalu reset kosong di Lainnya."); },600);
-}
 </script>
 <script>
 if('serviceWorker' in navigator){let refreshing=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!refreshing){refreshing=true;location.reload();}});window.addEventListener('load',async()=>{try{const reg=await navigator.serviceWorker.register('sw.js');const check=()=>reg.update().catch(()=>{});check();setInterval(check,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});reg.addEventListener('updatefound',()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)w.postMessage({type:'SKIP_WAITING'});});});}catch(e){}});}
