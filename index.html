@@ -191,7 +191,7 @@ nav.bottom button.active{color:var(--green);background:var(--soft)}
       <h1>Daily Report</h1>
       <div class="sub">Laporan kegiatan harian agronomis</div>
     </div>
-    <span class="ver-badge" id="verBadge">v1.2.1</span>
+    <span class="ver-badge" id="verBadge">v1.2.2</span>
     <div class="top-actions">
       <span class="autosave"><span class="dot"></span><span id="autosaveTxt">Autosave aktif</span></span>
       <button class="btn btn-ghost-light btn-sm" id="btnCekUpdateTop" type="button">↻ Cek Update</button>
@@ -214,18 +214,22 @@ nav.bottom button.active{color:var(--green);background:var(--soft)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 "use strict";
-/* ================= Daily Report v1.2.1 =================
-   v1.2.1: data awal kosong (tanpa data contoh fiktif); data lokal
-   lama yang sudah tersimpan tidak dihapus otomatis.
+/* ================= Daily Report v1.2.2 =================
+   v1.2.2: real kosong — migrasi sekali jalan bertanda khusus
+   (LS_WIPE) menghapus data & snapshot lokal lama (fiktif maupun
+   yang sudah ada), lalu mulai dari nol. Data baru yang diisi
+   sesudah migrasi tersimpan normal dan tidak dihapus lagi.
+   v1.2.1: data awal kosong (tanpa data contoh fiktif).
    v1.2.0: fitur Daily Report 1.0 (Drive) yang kurang — impor JSON
    perencanaan Excel + pratinjau, rencana terkait/tuntas, target capaian,
    PIC aktual, selesai hari berikutnya, ekspor JSON hasil yang bisa
    dipulihkan. Output laporan tetap Desain A Formal Kop Hijau (v1.1.0).
    Sistem mandiri tanpa login. Data tersimpan lokal di perangkat
    (localStorage). Pertama dibuka kosong, siap tambah kegiatan. */
-var APP_VERSION = "1.2.1";
+var APP_VERSION = "1.2.2";
 var LS_KEY = "daily-report-v1";
 var LS_SNAP = "daily-report-snapshots-v1";
+var LS_WIPE = "daily-report-wipe-v122";
 var KATEGORI = ["Observasi Lapangan","Diskusi / Rapat","Perjalanan","Administrasi / Laporan","Pelatihan / Sosialisasi","Pengambilan Sampel","Lainnya"];
 var JENIS = ["Observasi Kebun","Kunjungan Pelanggan","Pelatihan","Rapat / Diskusi","Survey Lahan","Pendampingan Teknis","Lainnya"];
 var STATUS_EVAL = ["Tercapai","Sebagian","Belum Tercapai"];
@@ -441,19 +445,34 @@ function stateKosong(){
 
 var state = load();
 function load(){
+  /* Migrasi v1.2.2 (sekali jalan): tanpa tanda LS_WIPE, data &
+     snapshot lokal lama dihapus total lalu mulai kosong. Tanda
+     disimpan terpisah dari data, jadi reset/pulihkan backup
+     tidak mengulang pengosongan dan data baru tetap persist. */
+  var sudahDikosongkan = false;
+  try{ sudahDikosongkan = localStorage.getItem(LS_WIPE) === "1"; }catch(e){}
+  if(!sudahDikosongkan){
+    var kosongBaru = stateKosong();
+    try{
+      localStorage.removeItem(LS_KEY);
+      localStorage.removeItem(LS_SNAP);
+      localStorage.setItem(LS_WIPE, "1");
+      localStorage.setItem(LS_KEY, JSON.stringify(kosongBaru));
+    }catch(e){}
+    return kosongBaru;
+  }
   var raw = null;
   try{
     raw = localStorage.getItem(LS_KEY);
     if(raw){ var s = JSON.parse(raw); if(s && Array.isArray(s.kegiatan)) return normalizeState(s); }
   }catch(e){}
-  /* Pertama dibuka: kosong siap tambah kegiatan. Data lokal lama
-     yang valid di atas tetap dimuat apa adanya, tidak dihapus. */
   var kosong = stateKosong();
-  if(!raw){ try{ localStorage.setItem(LS_KEY, JSON.stringify(kosong)); }catch(e){} }
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(kosong)); }catch(e){}
   return kosong;
 }
 function save(msg){
   try{
+    localStorage.setItem(LS_WIPE, "1");
     localStorage.setItem(LS_KEY, JSON.stringify(state));
     var d=new Date();
     document.getElementById("autosaveTxt").textContent =
