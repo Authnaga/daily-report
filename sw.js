@@ -1,4 +1,4 @@
-const CACHE='daily-report-v9';
+const CACHE='daily-report-v10';
 const PREFIX='daily-report-';
 const ASSETS=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon.svg'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));});

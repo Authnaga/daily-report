@@ -216,7 +216,7 @@ input[type=password]:focus{outline:2px solid var(--lime);outline-offset:1px;bord
       <h1>Daily Report</h1>
       <div class="sub">Laporan kegiatan harian agronomis</div>
     </div>
-    <span class="ver-badge" id="verBadge">v1.3.0</span>
+    <span class="ver-badge" id="verBadge">v1.3.1</span>
     <div class="top-actions">
       <span class="autosave"><span class="dot"></span><span id="autosaveTxt">Autosave aktif</span></span>
       <span id="userBar" style="display:contents"></span>
@@ -240,7 +240,11 @@ input[type=password]:focus{outline:2px solid var(--lime);outline-offset:1px;bord
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 "use strict";
-/* ================= Daily Report v1.3.0 =================
+/* ================= Daily Report v1.3.1 =================
+   v1.3.1: tombol "📊 Minta PPT ke Nagisa" di Ekspor — membuat satu
+   paket JSON laporan kegiatan aktif saja (persiapan, realisasi,
+   evaluasi, rekap, target/capaian, PIC, foto) untuk dikirim ke
+   Nagisa; tanpa server/URL baru, data & login tidak berubah.
    v1.3.0: login lokal + Info Login + Log Aktivitas seperti AgroCore
    (akun awal admin/123, sesi, profil/Keluar, Kelola Pengguna khusus
    admin, log login gagal tanpa password + aktivitas data/impor/
@@ -258,7 +262,7 @@ input[type=password]:focus{outline:2px solid var(--lime);outline-offset:1px;bord
    dipulihkan. Output laporan tetap Desain A Formal Kop Hijau (v1.1.0).
    Sistem mandiri, login lokal di perangkat. Data tersimpan lokal
    (localStorage). Pertama dibuka kosong, siap tambah kegiatan. */
-var APP_VERSION = "1.3.0";
+var APP_VERSION = "1.3.1";
 var LS_KEY = "daily-report-v1";
 var LS_SNAP = "daily-report-snapshots-v1";
 var LS_WIPE = "daily-report-wipe-v122";
@@ -1007,7 +1011,7 @@ function viewRekap(){
 
 /* ================= EKSPOR ================= */
 function viewEkspor(){
-  var html='<h2 class="view-title">Ekspor</h2><p class="view-sub">Hasilkan laporan kegiatan aktif untuk dibagikan atau diarsipkan: PDF, Word, JSON hasil kegiatan, dan paket ZIP berisi foto.</p>';
+  var html='<h2 class="view-title">Ekspor</h2><p class="view-sub">Hasilkan laporan kegiatan aktif untuk dibagikan atau diarsipkan: PDF, Word, JSON hasil kegiatan, paket ZIP berisi foto, atau minta PPT ke Nagisa.</p>';
   html+=kegiatanPicker();
   var k=activeKegiatan();
   if(!k) return html+noKegiatan();
@@ -1019,6 +1023,7 @@ function viewEkspor(){
       exportCard("📝","Laporan Word","Dokumen .doc format Formal Kop Hijau yang sama, bisa diedit lagi di Microsoft Word / LibreOffice.",'<button class="btn btn-primary btn-block" data-action="export-word" type="button">Unduh Word</button>')+
       exportCard("🧾","JSON Hasil Kegiatan / Backup","Data terstruktur satu kegiatan (identitas + ID Excel, rencana, realisasi & target capaian harian, aktivitas, evaluasi, rekap) dilengkapi checksum. File ini bisa dipulihkan kembali lewat Pulihkan JSON di bawah / menu Lainnya.",'<button class="btn btn-primary btn-block" data-action="export-json" type="button">Unduh JSON Hasil Kegiatan</button>')+
       exportCard("🗜️","ZIP Laporan + Foto","Paket berisi laporan HTML, data JSON, dan semua foto aktivitas dalam folder foto/.",'<button class="btn btn-primary btn-block" data-action="export-zip" type="button">Unduh ZIP</button>')+
+      exportCard("📊","Minta PPT ke Nagisa","Buat satu paket JSON berisi laporan kegiatan aktif ini saja (persiapan, realisasi, evaluasi, rekap, target/capaian, PIC, dan foto), lalu kirim file-nya ke Nagisa untuk dibuatkan PPT di Google Slides.",'<button class="btn btn-primary btn-block" data-action="minta-ppt" type="button">📊 Minta PPT ke Nagisa</button>')+
     '</div>'+
     '<hr class="sep"><div class="row"><button class="btn" data-action="preview-laporan" type="button">👁️ Pratinjau Laporan</button>'+
     '<span class="small muted">Periksa isi laporan sebelum diunduh/dibagikan.</span></div>'+
@@ -1275,6 +1280,183 @@ function downloadBlob(blob,filename){
   a.href=url; a.download=filename;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function(){URL.revokeObjectURL(url);},4000);
+}
+/* ================= MINTA PPT KE NAGISA =================
+   Membuat SATU paket JSON berisi laporan kegiatan AKTIF saja
+   (yang terpilih di pemilih kegiatan pada menu Ekspor): persiapan,
+   realisasi, evaluasi, rekap, target/capaian, PIC, dan foto yang
+   tersimpan. Bukan seluruh database — kegiatan lain, akun, sesi,
+   log, dan checklist tidak ikut. Tanpa server/URL baru: paket
+   dibagikan/diunduh sebagai file untuk dikirim ro ke Nagisa. */
+var TEMPLATE_SLIDE_DAILY_REPORT = [
+  "Cover: tanggal · lokasi · kegiatan",
+  "Angka kunci: target vs capaian",
+  "Persiapan & rencana kegiatan",
+  "Realisasi di lapangan",
+  "Evaluasi & kendala",
+  "Tindak lanjut & PIC",
+  "Lampiran foto kegiatan"
+];
+function pptUnique(list){
+  var seen={}, out=[];
+  (list||[]).forEach(function(v){
+    v=String(v==null?"":v).trim();
+    if(v && !seen[v]){ seen[v]=1; out.push(v); }
+  });
+  return out;
+}
+function buatPaketPPT(k){
+  if(!k) return null;
+  if(!k.rencana.length && !k.aktivitas.length && !k.evaluasi.length &&
+     !(k.realisasiHarian||[]).length) return null;
+  var r=hitungRekap(k);
+  var rencana=k.rencana.slice().sort(byTgl).map(function(x){
+    return {tanggal:x.tanggal,rencana:x.rencana,target:x.target,
+      pic:x.pic,lokasi:x.lokasi};
+  });
+  var harian=(k.realisasiHarian||[]).slice().sort(byTgl).map(function(h){
+    return {tanggal:h.tanggal,topik:h.topik,targetCapaian:h.targetCapaian};
+  });
+  var aktivitas=k.aktivitas.slice().sort(function(a,b){
+    return a.tanggal===b.tanggal
+      ? String(a.jamMulai).localeCompare(String(b.jamMulai))
+      : byTgl(a,b);
+  }).map(function(a){
+    return {tanggal:a.tanggal,jamMulai:a.jamMulai,jamSelesai:a.jamSelesai,
+      selesaiHariBerikutnya:!!a.selesaiHariBerikutnya,
+      durasiMenit:durasiMenit(a.jamMulai,a.jamSelesai,a.selesaiHariBerikutnya),
+      kategori:a.kategori,judul:a.judul,hasil:a.hasil,
+      kesimpulan:a.kesimpulan,saran:a.saran,lokasi:a.lokasi,
+      picAktual:picAktualOf(a),
+      rencanaTerkait:rencanaLabel(k,a),rencanaTuntas:!!a.rencanaTuntas,
+      targetCapaian:a.targetCapaian,
+      adaFoto:!!safeFoto(a.foto),fotoNama:a.fotoNama||""};
+  });
+  var evaluasi=k.evaluasi.slice().sort(byTgl).map(function(e){
+    return {tanggal:e.tanggal,status:e.status,catatan:e.catatan,
+      kendala:e.kendala,tindakLanjut:e.tindakLanjut};
+  });
+  var foto=k.aktivitas.filter(function(a){return safeFoto(a.foto);})
+    .sort(byTgl).map(function(a){
+      return {judulAktivitas:a.judul,tanggal:a.tanggal,
+        jamMulai:a.jamMulai,lokasi:a.lokasi,hasil:a.hasil,
+        picAktual:picAktualOf(a),fotoNama:a.fotoNama||"",
+        dataUrl:safeFoto(a.foto)};
+    });
+  var tindakLanjut=[];
+  evaluasi.forEach(function(e){
+    if(e.tindakLanjut) tindakLanjut.push({sumber:"Evaluasi harian",
+      tanggal:e.tanggal,isi:e.tindakLanjut,pic:k.pj||""});
+  });
+  aktivitas.forEach(function(a){
+    if(a.saran) tindakLanjut.push({sumber:"Saran aktivitas: "+a.judul,
+      tanggal:a.tanggal,isi:a.saran,pic:a.picAktual||k.pj||""});
+  });
+  return {
+    paket:"minta-ppt-nagisa",
+    versiPaket:1,
+    sistem:"Daily Report",
+    jenisLaporan:"Laporan Kegiatan Harian"+(k.jenis?" — "+k.jenis:""),
+    judul:k.judul,
+    periode:{mulai:k.tglMulai,selesai:k.tglSelesai,
+      label:fmtTglSingkat(k.tglMulai)+
+        (k.tglSelesai&&k.tglSelesai!==k.tglMulai
+          ?" – "+fmtTglSingkat(k.tglSelesai):"")},
+    dibuatPada:new Date().toISOString(),
+    templateSlide:TEMPLATE_SLIDE_DAILY_REPORT.slice(),
+    instruksi:"Buatkan PPT yang bagus dari data laporan ini mengikuti templateSlide, upload ke Google Slides, kirim link Slides + file PPTX editable.",
+    data:{
+      kegiatan:{id:k.id,judul:k.judul,jenis:k.jenis,status:k.status,
+        tglMulai:k.tglMulai,tglSelesai:k.tglSelesai,wilayah:k.wilayah,
+        perusahaan:k.perusahaan,divisi:k.divisi,pj:k.pj,tim:k.tim,
+        tujuan:k.tujuan,mulaiAt:k.mulaiAt,selesaiAt:k.selesaiAt},
+      persiapan:{identitas:{judul:k.judul,jenis:k.jenis,
+          wilayah:k.wilayah,perusahaan:k.perusahaan,divisi:k.divisi,
+          pj:k.pj,tim:k.tim,tujuan:k.tujuan,
+          tglMulai:k.tglMulai,tglSelesai:k.tglSelesai},
+        rencana:rencana},
+      realisasi:{harian:harian,aktivitas:aktivitas},
+      evaluasi:evaluasi,
+      targetCapaian:{harian:harian.filter(function(h){return h.targetCapaian;}),
+        perAktivitas:aktivitas.filter(function(a){return a.targetCapaian;})
+          .map(function(a){return {tanggal:a.tanggal,judul:a.judul,
+            targetCapaian:a.targetCapaian,picAktual:a.picAktual};}),
+        rencana:rencana.filter(function(x){return x.target;})
+          .map(function(x){return {tanggal:x.tanggal,rencana:x.rencana,
+            target:x.target,pic:x.pic};})},
+      pic:{penanggungJawab:k.pj||"",tim:k.tim||"",
+        rencana:pptUnique(rencana.map(function(x){return x.pic;})),
+        aktivitas:pptUnique(aktivitas.map(function(a){return a.picAktual;}))},
+      tindakLanjut:tindakLanjut,
+      rekap:{jumlahRencana:k.rencana.length,
+        jumlahAktivitas:k.aktivitas.length,
+        jumlahFoto:foto.length,
+        jumlahEvaluasi:k.evaluasi.length,
+        hariRencana:r.hariRencana,hariTerealisasi:r.hariTerealisasi,
+        pctRealisasi:r.pctRealisasi,skorKetercapaianEvaluasi:r.skorEval,
+        hariTercapai:r.tercapai,hariSebagian:r.sebagian,
+        hariBelumTercapai:k.evaluasi.length-r.tercapai-r.sebagian,
+        rencanaTuntas:r.rencanaTuntas,hariTargetCapaian:r.hariTarget,
+        totalMenit:r.totalMenit,totalWaktu:fmtDurasi(r.totalMenit),
+        hariLengkap:r.hariLengkap,pctKelengkapan:r.pctLengkap,
+        perKategori:r.perKategori,
+        perTanggal:r.perTanggal.map(function(d){
+          return {tanggal:d.tanggal,jumlahRencana:d.rencana.length,
+            jumlahAktivitas:d.aktivitas.length,menit:d.menit,
+            durasi:fmtDurasi(d.menit),
+            evaluasi:d.evaluasi?d.evaluasi.status:"",
+            topikHarian:d.harian?d.harian.topik:"",
+            targetCapaianHarian:d.harian?d.harian.targetCapaian:"",
+            lengkap:d.lengkap};
+        })},
+      foto:foto
+    }
+  };
+}
+function mintaPPTNagisa(){
+  var k=activeKegiatan();
+  if(!k){
+    toast("⚠️ Belum ada kegiatan — buat kegiatan dan isi laporannya dulu di Persiapan, baru minta PPT.");
+    return;
+  }
+  var paket=buatPaketPPT(k);
+  if(!paket){
+    toast("⚠️ Laporan kegiatan \""+k.judul+"\" masih kosong — isi rencana, aktivitas, realisasi harian, atau evaluasi dulu, baru minta PPT.");
+    return;
+  }
+  var periodeFile=k.tglMulai+
+    (k.tglSelesai&&k.tglSelesai!==k.tglMulai?"_"+k.tglSelesai:"");
+  var namaFile="MintaPPT_DailyReport_"+
+    slugify(k.jenis||"laporan-kegiatan")+"_"+periodeFile+"_"+todayISO()+".json";
+  var blob=new Blob([JSON.stringify(paket,null,2)],{type:"application/json"});
+  var catat=function(cara){
+    addLog("Ekspor","Paket Minta PPT ke Nagisa dibuat",
+      "Paket JSON laporan kegiatan \""+k.judul+"\" ("+namaFile+") "+cara+
+      " untuk dikirim ke Nagisa.",{kegiatan:k.judul});
+  };
+  var unduh=function(){
+    downloadBlob(blob,namaFile);
+    catat("diunduh");
+    toast("Paket laporan dibuat. Kirim file ini ke Nagisa, nanti PPT-nya dibuatkan di Google Slides.");
+  };
+  var file=null;
+  try{ file=new File([blob],namaFile,{type:"application/json"}); }
+  catch(e){ file=null; }
+  if(file && navigator.canShare && navigator.share){
+    var bisa=false;
+    try{ bisa=navigator.canShare({files:[file]}); }catch(e){ bisa=false; }
+    if(bisa){
+      navigator.share({files:[file],
+        title:"Minta PPT ke Nagisa — "+k.judul,
+        text:"Paket laporan Daily Report: "+k.judul
+      }).then(function(){
+        catat("dibagikan");
+        toast("📊 Paket laporan dibagikan. Nagisa akan membuatkan PPT-nya di Google Slides.");
+      }).catch(function(){ unduh(); });
+      return;
+    }
+  }
+  unduh();
 }
 function exportWord(){
   var k=activeKegiatan(); if(!k) return;
@@ -2379,6 +2561,7 @@ function bindActions(root){
         case "export-word": exportWord(); break;
         case "export-json": exportJSON(); break;
         case "export-zip": exportZIP(); break;
+        case "minta-ppt": mintaPPTNagisa(); break;
         case "preview-laporan":
           if(k){ openSheet(sheetHead("👁️ Pratinjau Laporan","Format Desain A Formal Kop Hijau — sama dengan ekspor PDF, Word, dan laporan di dalam ZIP.")+
             '<div class="report-preview">'+reportHTML(k,false)+'</div>'+
