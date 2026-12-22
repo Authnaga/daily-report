@@ -226,7 +226,7 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
       <h1>Daily Report</h1>
       <div class="sub">Laporan kegiatan harian agronomis</div>
     </div>
-    <span class="ver-badge" id="verBadge">v1.3.5</span>
+    <span class="ver-badge" id="verBadge">v1.3.6</span>
     <div class="top-actions">
       <span class="autosave"><span class="dot"></span><span id="autosaveTxt">Autosave aktif</span></span>
       <span id="userBar" style="display:contents"></span>
@@ -250,7 +250,16 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 "use strict";
-/* ================= Daily Report v1.3.4 =================
+/* ================= Daily Report v1.3.6 =================
+   v1.3.6: gudang berkas — foto aktivitas dipindah dari localStorage
+   ke IndexedDB lokal (db daily-report-lampiran, kunci per
+   username|kegiatan|aktivitas) agar kuota localStorage tidak cepat
+   penuh. Foto tetap dikompres persis seperti sebelumnya (maks sisi
+   1000px, JPEG 0,78); tidak ada lampiran dokumen di sistem ini.
+   Migrasi otomatis saat login/muat per akun; backup/JSON hasil/ZIP/
+   PDF/Word/PPT tetap membawa foto; snapshot lokal tanpa isi foto
+   (foto tetap di gudang berkas, dimuat lagi saat pulihkan).
+   v1.3.4 (badge v1.3.5):
    v1.3.4: Log Aktivitas HANYA bisa dilihat admin utama (username
    admin) — menu/tombolnya tidak tampil untuk anggota edit maupun
    lihat saja, dan halaman log ditolak untuk bukan admin.
@@ -283,7 +292,7 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
    dipulihkan. Output laporan tetap Desain A Formal Kop Hijau (v1.1.0).
    Sistem mandiri, login lokal di perangkat. Data tersimpan lokal
    (localStorage). Pertama dibuka kosong, siap tambah kegiatan. */
-var APP_VERSION = "1.3.5";
+var APP_VERSION = "1.3.6";
 var LS_KEY = "daily-report-v1";
 var LS_SNAP = "daily-report-snapshots-v1";
 var LS_WIPE = "daily-report-wipe-v122";
@@ -390,7 +399,7 @@ function normalizeKegiatan(k){
       rencanaId:petaRencana[str(a.rencanaId)]||(/^[A-Za-z0-9_-]{1,80}$/.test(str(a.rencanaId))?str(a.rencanaId):""),
       rencanaLabel:str(a.rencanaLabel),
       rencanaTuntas:!!a.rencanaTuntas,targetCapaian:str(a.targetCapaian),
-      foto:safeFoto(a.foto),fotoNama:str(a.fotoNama)};
+      foto:safeFoto(a.foto),fotoAda:!!(safeFoto(a.foto)||a.fotoAda),fotoNama:str(a.fotoNama)};
   });
   var seenEvaluasi={};
   k.evaluasi=(Array.isArray(k.evaluasi)?k.evaluasi:[]).map(function(e){
@@ -572,7 +581,8 @@ function save(msg){
   }
   try{
     localStorage.setItem(LS_WIPE, "1");
-    localStorage.setItem(dataKeyFor(activeDataUser), JSON.stringify(state));
+    localStorage.setItem(dataKeyFor(activeDataUser), JSON.stringify(stateTanpaFoto(state)));
+    sinkronFotoKeIDB(activeDataUser);
     var d=new Date();
     document.getElementById("autosaveTxt").textContent =
       "Tersimpan "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")+":"+String(d.getSeconds()).padStart(2,"0");
@@ -582,6 +592,140 @@ function save(msg){
   }
   if(msg) toast(msg);
   return true;
+}
+/* ---------- gudang berkas foto (IndexedDB) ----------
+   Isi foto aktivitas disimpan sebagai blob di IndexedDB lokal
+   perangkat ini, terpisah dari data di localStorage yang kuotanya
+   kecil. Kunci per akun: username|kegiatanId|aktivitasId, nilai
+   {blob,nama,tipe}. Di memori a.foto tetap dataURL (dimuat dari
+   gudang saat login) supaya tampilan/ekspor tidak berubah; yang
+   tertulis ke localStorage hanya flag fotoAda + fotoNama.
+   Tetap lokal, tidak dikirim ke mana pun. */
+function stateTanpaFoto(s){
+  var salin=JSON.parse(JSON.stringify(s));
+  (salin.kegiatan||[]).forEach(function(k){
+    (k.aktivitas||[]).forEach(function(a){
+      a.fotoAda=!!(a.foto||a.fotoAda); a.foto=null;
+    });
+  });
+  return salin;
+}
+var idbLampiranPromise=null;
+function bukaIDBLampiran(){
+  if(idbLampiranPromise) return idbLampiranPromise;
+  idbLampiranPromise=new Promise(function(resolve,reject){
+    if(!window.indexedDB){ reject(new Error("IndexedDB tidak tersedia")); return; }
+    var req=indexedDB.open("daily-report-lampiran",1);
+    req.onupgradeneeded=function(){ req.result.createObjectStore("lampiran"); };
+    req.onsuccess=function(){ resolve(req.result); };
+    req.onerror=function(){ reject(req.error); };
+  });
+  return idbLampiranPromise;
+}
+function idbLampiran(op,kunci,nilai){
+  return bukaIDBLampiran().then(function(db){
+    return new Promise(function(resolve,reject){
+      var tx=db.transaction("lampiran",op==="get"||op==="keys"?"readonly":"readwrite");
+      var store=tx.objectStore("lampiran");
+      var req=op==="put"?store.put(nilai,kunci):op==="delete"?store.delete(kunci)
+             :op==="keys"?store.getAllKeys():store.get(kunci);
+      req.onsuccess=function(){ resolve(req.result); };
+      req.onerror=function(){ reject(req.error); };
+    });
+  });
+}
+function kunciFoto(username,kegiatanId,aktivitasId){
+  return username+"|"+kegiatanId+"|"+aktivitasId;
+}
+function dataUrlKeBlobFoto(dataUrl){
+  var bagian=String(dataUrl).split(",");
+  var tipe=(bagian[0].match(/data:([^;]+)/)||[])[1]||"image/jpeg";
+  var bin=atob(bagian[1]||""), bytes=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+  return new Blob([bytes],{type:tipe});
+}
+function blobFotoKeDataUrl(blob){
+  return new Promise(function(resolve,reject){
+    var r=new FileReader();
+    r.onload=function(){ resolve(String(r.result||"")); };
+    r.onerror=function(){ reject(r.error); };
+    r.readAsDataURL(blob);
+  });
+}
+/* Tulis semua foto yang ada di memori ke gudang (put saja; hapus
+   dilakukan eksplisit per aksi agar foto yang belum termuat dari
+   gudang tidak ikut terhapus). */
+function sinkronFotoKeIDB(username){
+  if(!username) return Promise.resolve();
+  var janji=[];
+  (state.kegiatan||[]).forEach(function(k){
+    (k.aktivitas||[]).forEach(function(a){
+      if(safeFoto(a.foto)){
+        a.fotoAda=true;
+        var blobFoto=dataUrlKeBlobFoto(a.foto);
+        janji.push(idbLampiran("put",kunciFoto(username,k.id,a.id),
+          {blob:blobFoto,nama:a.fotoNama||"",tipe:blobFoto.type})
+          .catch(function(){}));
+      }
+    });
+  });
+  return Promise.all(janji);
+}
+function hapusFotoIDB(username,kegiatanId,aktivitasId){
+  if(!username) return Promise.resolve();
+  return idbLampiran("delete",kunciFoto(username,kegiatanId,aktivitasId)).catch(function(){});
+}
+function hapusFotoKegiatanIDB(username,k){
+  if(!username||!k) return Promise.resolve();
+  return Promise.all((k.aktivitas||[]).map(function(a){
+    return hapusFotoIDB(username,k.id,a.id);
+  }));
+}
+function hapusSemuaFotoUser(username){
+  if(!username) return Promise.resolve();
+  return idbLampiran("keys").then(function(kunci){
+    return Promise.all((kunci||[]).filter(function(k){
+      return String(k).indexOf(username+"|")===0;
+    }).map(function(k){ return idbLampiran("delete",k); }));
+  }).catch(function(){});
+}
+/* Migrasi foto lama localStorage -> gudang + muat foto akun ini
+   dari gudang ke memori, lalu render ulang. */
+function muatFotoUser(username){
+  if(!username) return Promise.resolve();
+  var adaMigrasi=(state.kegiatan||[]).some(function(k){
+    return (k.aktivitas||[]).some(function(a){ return !!safeFoto(a.foto); });
+  });
+  return sinkronFotoKeIDB(username).then(function(){
+    if(adaMigrasi&&activeDataUser===username){
+      /* tulis ulang localStorage tanpa isi foto (migrasi, bukan
+         edit pengguna — berlaku juga untuk akun lihat saja) */
+      try{ localStorage.setItem(dataKeyFor(username),
+        JSON.stringify(stateTanpaFoto(state))); }catch(e){}
+    }
+    return idbLampiran("keys");
+  }).then(function(kunci){
+    var milik=(kunci||[]).filter(function(k){
+      return String(k).indexOf(username+"|")===0;
+    });
+    return Promise.all(milik.map(function(kunciFotoStr){
+      var bagian=String(kunciFotoStr).split("|");
+      var keg=(state.kegiatan||[]).filter(function(x){return x.id===bagian[1];})[0];
+      var akt=keg?(keg.aktivitas||[]).filter(function(x){return x.id===bagian[2];})[0]:null;
+      if(!akt||safeFoto(akt.foto)) return null;
+      return idbLampiran("get",kunciFotoStr).then(function(v){
+        if(v&&v.blob&&activeDataUser===username)
+          return blobFotoKeDataUrl(v.blob).then(function(dataUrl){
+            if(safeFoto(dataUrl)){ akt.foto=dataUrl; akt.fotoAda=true;
+              if(!akt.fotoNama) akt.fotoNama=v.nama||""; }
+          });
+      }).catch(function(){});
+    }));
+  }).then(function(){
+    if(activeDataUser===username&&typeof render==="function") render();
+  }).catch(function(){});
+  if(navigator.storage&&navigator.storage.persist)
+    navigator.storage.persist().catch(function(){});
 }
 function activeKegiatan(){
   var k = state.kegiatan.filter(function(x){return x.id===state.activeId;})[0];
@@ -738,6 +882,7 @@ window.addEventListener("storage",function(e){
   if(u&&!u.aktif){ authStore.session=null; u=null; }
   activeDataUser=u?u.username:"";
   state=u?loadForUser(u.username):stateKosong();
+  if(u) muatFotoUser(u.username);
   currentView="beranda"; renderNav(); render();
 });
 function doLogout(){
@@ -1133,7 +1278,7 @@ function viewEkspor(){
   html+=kegiatanPicker();
   var k=activeKegiatan();
   if(!k) return html+noKegiatan();
-  var jmlFoto=k.aktivitas.filter(function(a){return a.foto;}).length;
+  var jmlFoto=k.aktivitas.filter(function(a){return a.foto||a.fotoAda;}).length;
   html+='<div class="card"><h3>📤 Ekspor — '+esc(k.judul)+'</h3>'+
     '<p class="small muted" style="margin-bottom:14px">'+k.rencana.length+' rencana · '+k.aktivitas.length+' aktivitas · '+jmlFoto+' foto · '+k.evaluasi.length+' evaluasi harian</p>'+
     '<div class="export-grid">'+
@@ -2178,7 +2323,7 @@ function fnv(str){
 }
 function ringkasanData(s){
   var akt=0,foto=0;
-  (s.kegiatan||[]).forEach(function(k){ akt+=k.aktivitas.length; foto+=k.aktivitas.filter(function(a){return a.foto;}).length; });
+  (s.kegiatan||[]).forEach(function(k){ akt+=k.aktivitas.length; foto+=k.aktivitas.filter(function(a){return a.foto||a.fotoAda;}).length; });
   return (s.kegiatan||[]).length+" kegiatan · "+akt+" aktivitas · "+foto+" foto";
 }
 function viewLainnya(){
@@ -2423,11 +2568,12 @@ function formAktivitas(k,a){
       targetCapaian:String(fd.get("targetCapaian")||"").trim(),
       hasil:String(fd.get("hasil")||"").trim(),kesimpulan:String(fd.get("kesimpulan")||"").trim(),
       saran:String(fd.get("saran")||"").trim(),lokasi:String(fd.get("lokasi")||"").trim(),
-      pic:picAktual,picAktual:picAktual,foto:fotoData,fotoNama:fotoNama};
+      pic:picAktual,picAktual:picAktual,foto:fotoData,fotoAda:!!fotoData,fotoNama:fotoNama};
     if(data.rencanaTuntas&&!data.rencanaId){ toast("⚠️ Pilih rencana terkait sebelum menandai sudah tuntas."); return; }
     if(!data.selesaiHariBerikutnya&&data.jamSelesai<=data.jamMulai){
       toast("⚠️ Jam selesai harus setelah jam mulai — atau centang Selesai hari berikutnya."); return; }
     if(isNew) k.aktivitas.push(Object.assign({id:uid()},data)); else Object.assign(a,data);
+    if(!isNew&&!fotoData) hapusFotoIDB(activeDataUser,k.id,a.id);
     if(k.status==="Persiapan"){ k.status="Berlangsung"; if(!k.mulaiAt) k.mulaiAt=data.tanggal+" "+data.jamMulai; }
     addLog("Data",isNew?"Aktivitas ditambah":"Aktivitas diedit",fmtTglSingkat(data.tanggal)+" "+data.jamMulai+" — "+data.judul+" ("+data.kategori+")",{kegiatan:k.judul});
     save("✅ Aktivitas disimpan (autosave)."); closeSheet(); render();
@@ -2509,6 +2655,21 @@ function previewRestore(data,checksumVal,sourceLabel){
   document.getElementById("restoreOk").addEventListener("click",function(){
     if(!requireEdit("memulihkan data")) return;
     state=normalizeState(data);
+    /* gudang foto akun ini diganti mengikuti data pulihan: foto
+       lama yang tidak ada di backup dibuang, foto backup ditulis;
+       snapshot tanpa isi foto tetap memuat foto dari gudang yang
+       masih ada (kunci kegiatan|aktivitas sama). */
+    var fotoPulihan={};
+    state.kegiatan.forEach(function(k){ k.aktivitas.forEach(function(a){
+      if(safeFoto(a.foto)) fotoPulihan[kunciFoto(activeDataUser,k.id,a.id)]=1;
+    });});
+    idbLampiran("keys").then(function(kunci){
+      return Promise.all((kunci||[]).filter(function(kk){
+        return String(kk).indexOf(activeDataUser+"|")===0&&!fotoPulihan[kk]&&
+          !state.kegiatan.some(function(k){ return k.aktivitas.some(function(a){
+            return kunciFoto(activeDataUser,k.id,a.id)===kk&&a.fotoAda; }); });
+      }).map(function(kk){ return idbLampiran("delete",kk); }));
+    }).catch(function(){}).then(function(){ return muatFotoUser(activeDataUser); });
     addLog("Backup","Data dipulihkan","Pulihkan dari "+sourceLabel+": "+ringkasanData(state)+". Akun, sesi, dan log tidak berubah.",{kegiatan:""});
     save("✅ Backup dipulihkan: "+ringkasanData(state)+".");
     closeSheet(); go("beranda");
@@ -2669,6 +2830,7 @@ function bindActions(root){
               authStore.users=authStore.users.filter(function(x){return x.username!==id;});
               saveAuth();
               try{ localStorage.removeItem(dataKeyFor(up.username)); localStorage.removeItem(snapKeyFor(up.username)); }catch(e){}
+              hapusSemuaFotoUser(up.username);
               addLog("Pengguna","Pengguna dihapus","ID @"+up.username+" ("+up.nama+", "+up.jabatan+") beserta data pribadi dan snapshot-nya dihapus admin.",{kegiatan:""});
               toast("🗑️ Pengguna @"+up.username+" dihapus."); render();
             }); break; }
@@ -2681,6 +2843,7 @@ function bindActions(root){
                 localStorage.setItem(dataKeyFor(ur.username),JSON.stringify(stateKosong()));
                 localStorage.removeItem(snapKeyFor(ur.username));
               }catch(e){}
+              hapusSemuaFotoUser(ur.username);
               addLog("Sistem","Data akun direset admin","Data pribadi dan snapshot akun @"+ur.username+" ("+ur.nama+") dikosongkan admin lewat Kelola Pengguna.",{kegiatan:""});
               toast("🧹 Data akun @"+ur.username+" dikosongkan."); render();
             }); break; }
@@ -2704,6 +2867,7 @@ function bindActions(root){
         case "hapus-kegiatan": {
           var kh=state.kegiatan.filter(function(x){return x.id===id;})[0];
           if(kh) confirmSheet("🗑️ Hapus kegiatan?","“"+esc(kh.judul)+"” beserta rencana, aktivitas, foto, dan evaluasinya akan dihapus dari perangkat ini.","Ya, Hapus",function(){
+            hapusFotoKegiatanIDB(activeDataUser,kh);
             state.kegiatan=state.kegiatan.filter(function(x){return x.id!==id;});
             if(state.activeId===id) state.activeId=state.kegiatan.length?state.kegiatan[0].id:null;
             addLog("Data","Kegiatan dihapus","Kegiatan \""+kh.judul+"\" beserta rencana, aktivitas, foto, dan evaluasinya dihapus.",{kegiatan:kh.judul});
@@ -2746,6 +2910,7 @@ function bindActions(root){
         case "edit-aktivitas": if(k) formAktivitas(k,k.aktivitas.filter(function(x){return x.id===id;})[0]); break;
         case "hapus-aktivitas":
           if(k) confirmSheet("🗑️ Hapus aktivitas?","Aktivitas beserta fotonya akan dihapus.","Ya, Hapus",function(){
+            hapusFotoIDB(activeDataUser,k.id,id);
             k.aktivitas=k.aktivitas.filter(function(x){return x.id!==id;}); addLog("Data","Aktivitas dihapus","Pada kegiatan \""+k.judul+"\".",{kegiatan:k.judul});
             save("🗑️ Aktivitas dihapus."); render();
           }); break;
@@ -2778,7 +2943,9 @@ function bindActions(root){
             toast("💾 Backup diunduh (checksum "+cs.slice(0,12)+"…).");
           }); break; }
         case "snapshot-buat": {
-          var payload2=JSON.stringify(state);
+          /* snapshot lokal tanpa isi foto: foto tetap di gudang
+             berkas dan dimuat lagi saat snapshot dipulihkan */
+          var payload2=JSON.stringify(stateTanpaFoto(state));
           checksum(payload2).then(function(cs){
             var snaps=loadSnapshots();
             snaps.unshift({id:uid(),label:"Snapshot "+fmtTglSingkat(todayISO())+" "+nowTime(),
@@ -2807,6 +2974,7 @@ function bindActions(root){
               if(!requireAdmin("mereset data")) return;
               state={version:APP_VERSION,kegiatan:[],activeId:null,checklist:{},lastUpdateCheck:state.lastUpdateCheck||""};
               try{ localStorage.removeItem(snapKeyFor(activeDataUser)); }catch(e){}
+              hapusSemuaFotoUser(activeDataUser);
               addLog("Sistem","Reset kosong","Data pribadi dan snapshot akun @"+activeDataUser+" dikosongkan admin. Data akun lain, akun, sesi, dan log tetap ada.",{kegiatan:""});
               save("🧹 Data akun @"+activeDataUser+" dikosongkan. Siap diisi data asli."); go("beranda");
             }); break;
@@ -2838,6 +3006,7 @@ function bindView(){
       saveAuth();
       activeDataUser=u.username;
       state=loadForUser(u.username);
+      muatFotoUser(u.username);
       addLog("Login","Login berhasil",u.nama+" ("+u.jabatan+", "+peranLabel(u)+") masuk dari "+perangkatRingkas()+". Data pribadi akun @"+u.username+" dimuat.",{kegiatan:""});
       currentView="beranda"; renderNav(); render(); window.scrollTo(0,0);
       toast("Selamat datang, "+u.nama+"!");
@@ -2920,6 +3089,7 @@ function bindView(){
 
 /* ================= INIT ================= */
 document.getElementById("verBadge").textContent="v"+APP_VERSION;
+if(activeDataUser) muatFotoUser(activeDataUser);
 document.getElementById("btnCekUpdateTop").addEventListener("click",cekUpdate);
 renderNav();
 render();
