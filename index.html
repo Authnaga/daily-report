@@ -226,7 +226,7 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
       <h1>Daily Report</h1>
       <div class="sub">Laporan kegiatan harian agronomis</div>
     </div>
-    <span class="ver-badge" id="verBadge">v1.3.2</span>
+    <span class="ver-badge" id="verBadge">v1.3.3</span>
     <div class="top-actions">
       <span class="autosave"><span class="dot"></span><span id="autosaveTxt">Autosave aktif</span></span>
       <span id="userBar" style="display:contents"></span>
@@ -277,7 +277,7 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
    dipulihkan. Output laporan tetap Desain A Formal Kop Hijau (v1.1.0).
    Sistem mandiri, login lokal di perangkat. Data tersimpan lokal
    (localStorage). Pertama dibuka kosong, siap tambah kegiatan. */
-var APP_VERSION = "1.3.2";
+var APP_VERSION = "1.3.3";
 var LS_KEY = "daily-report-v1";
 var LS_SNAP = "daily-report-snapshots-v1";
 var LS_WIPE = "daily-report-wipe-v122";
@@ -720,6 +720,20 @@ function renderUserBar(){
     '<button class="btn btn-ghost-light btn-sm" data-action="logout" type="button">Keluar</button>';
   bindActions(el);
 }
+/* Tab lain login/logout: ikuti sesi terbaru supaya data akun lama
+   tidak tetap tampil di tab ini. */
+window.addEventListener("storage",function(e){
+  if(e.key===LS_LOG){ logStore=loadJsonKey(LS_LOG,[]); if(!Array.isArray(logStore)) logStore=[]; if(currentView==="logAktivitas") render(); return; }
+  if(e.key!==LS_AUTH) return;
+  var baru=loadJsonKey(LS_AUTH,{});
+  if(!baru||typeof baru!=="object"||!Array.isArray(baru.users)) return;
+  authStore=baru;
+  var u=currentUser();
+  if(u&&!u.aktif){ authStore.session=null; u=null; }
+  activeDataUser=u?u.username:"";
+  state=u?loadForUser(u.username):stateKosong();
+  currentView="beranda"; renderNav(); render();
+});
 function doLogout(){
   var u=currentUser(); if(!u) return;
   confirmSheet("Keluar dari Daily Report?",
@@ -2068,9 +2082,16 @@ function formResetPassword(u){
 }
 var logFilter="Semua", logSearch="";
 var LOG_JENIS=["Login","Data","Impor","Ekspor","Backup","Pengguna","Sistem"];
+/* Log pribadi per akun: admin utama melihat semua, anggota hanya
+   log miliknya sendiri (detail log memuat nama kegiatan). */
+function logTerlihat(){
+  if(isAdmin()) return logStore;
+  if(!activeDataUser) return [];
+  return logStore.filter(function(l){return l.username===activeDataUser;});
+}
 function logFiltered(){
   var q=logSearch.trim().toLowerCase();
-  return logStore.filter(function(l){
+  return logTerlihat().filter(function(l){
     if(logFilter!=="Semua"&&l.jenis!==logFilter) return false;
     if(!q) return true;
     return [l.aksi,l.detail,l.nama,l.username,l.jabatan,l.jenis,l.kegiatan].join(" ").toLowerCase().indexOf(q)>=0;
@@ -2092,7 +2113,7 @@ function viewLogAktivitas(){
     (isAdmin()?'<button class="btn btn-danger" data-action="log-hapus" type="button">🗑️ Hapus Log</button>':"")+
     '<span class="small muted">Menampilkan '+list.length+' dari '+logStore.length+' catatan</span></div></div>';
   if(!list.length){
-    html+='<div class="card"><div class="empty"><div class="big">🧾</div><p>'+(logStore.length?"Tidak ada log yang cocok dengan filter/cari ini.":"Belum ada log aktivitas. Login dan perubahan data akan tercatat di sini.")+'</p></div></div>';
+    html+='<div class="card"><div class="empty"><div class="big">🧾</div><p>'+(logTerlihat().length?"Tidak ada log yang cocok dengan filter/cari ini.":"Belum ada log aktivitas. Login dan perubahan data akan tercatat di sini.")+'</p></div></div>';
   }else{
     html+='<div class="card">'+list.map(function(l){
       return '<div class="log-item"><div class="row"><h4 style="flex:1;min-width:180px">'+esc(l.aksi)+'</h4>'+logPill(l.jenis)+'</div>'+
@@ -2157,7 +2178,7 @@ function viewLainnya(){
     '<dl class="kv">'+kv("Masuk sebagai",uLogin?(uLogin.nama+" · "+uLogin.jabatan+" · @"+uLogin.username):"—")+
     kv("Peran / hak akses",uLogin?peranLabel(uLogin):"—")+kv("Data","Data pribadi per akun")+
     kv("Login terakhir",uLogin?fmtWaktu(authStore.lastLogin[uLogin.username]):"—")+
-    kv("Log aktivitas",logStore.length+" catatan"+(logStore.length?" · terakhir: "+logStore[0].aksi+" ("+fmtWaktu(logStore[0].waktu)+")":""))+'</dl>'+
+    kv("Log aktivitas",logTerlihat().length+" catatan"+(logTerlihat().length?" · terakhir: "+logTerlihat()[0].aksi+" ("+fmtWaktu(logTerlihat()[0].waktu)+")":""))+'</dl>'+
     '<div class="row"><button class="btn btn-primary" data-action="goto" data-view="infoLogin" type="button">👤 Info Login</button>'+
     (isAdmin()?'<button class="btn" data-action="goto" data-view="kelolaPengguna" type="button">👥 Kelola Pengguna ('+authStore.users.length+' ID)</button>':"")+
     '<button class="btn" data-action="goto" data-view="logAktivitas" type="button">🧾 Log Aktivitas</button>'+
