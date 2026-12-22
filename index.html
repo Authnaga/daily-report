@@ -226,7 +226,7 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
       <h1>Daily Report</h1>
       <div class="sub">Laporan kegiatan harian agronomis</div>
     </div>
-    <span class="ver-badge" id="verBadge">v1.3.4</span>
+    <span class="ver-badge" id="verBadge">v1.3.5</span>
     <div class="top-actions">
       <span class="autosave"><span class="dot"></span><span id="autosaveTxt">Autosave aktif</span></span>
       <span id="userBar" style="display:contents"></span>
@@ -283,7 +283,7 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
    dipulihkan. Output laporan tetap Desain A Formal Kop Hijau (v1.1.0).
    Sistem mandiri, login lokal di perangkat. Data tersimpan lokal
    (localStorage). Pertama dibuka kosong, siap tambah kegiatan. */
-var APP_VERSION = "1.3.4";
+var APP_VERSION = "1.3.5";
 var LS_KEY = "daily-report-v1";
 var LS_SNAP = "daily-report-snapshots-v1";
 var LS_WIPE = "daily-report-wipe-v122";
@@ -1948,7 +1948,7 @@ function viewLogin(){
   return '<div class="login-wrap"><div class="login-card">'+
     '<div class="login-mark" aria-hidden="true">🗓️</div>'+
     '<h2>Masuk Daily Report</h2>'+
-    '<p class="sub2">Login lokal di perangkat ini saja — bukan akun server/online. Data pribadi per akun: tiap akun hanya melihat datanya sendiri.</p>'+
+    '<p class="sub2">Daily Report v'+APP_VERSION+' - laporan kegiatan perjalanan agronomis</p>'+
     '<div class="login-err" id="loginErr" role="alert"></div>'+
     '<form id="formLogin">'+
     fld("ID pengguna",'<input type="text" name="username" required autocomplete="username" autocapitalize="none" placeholder="ID pengguna">')+
@@ -1957,7 +1957,6 @@ function viewLogin(){
     '<button class="pw-toggle" type="button" id="pwToggle">Lihat</button></span></label>'+
     '<button class="btn btn-primary btn-block" type="submit" style="min-height:48px;font-size:15px">Masuk</button>'+
     '</form>'+
-    '<p class="small muted" style="text-align:center;margin-top:16px;line-height:1.7">Daily Report v'+APP_VERSION+' · data pribadi per akun di perangkat ini.</p>'+
     '</div></div>';
 }
 function viewInfoLogin(){
