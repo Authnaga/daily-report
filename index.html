@@ -226,7 +226,7 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
       <h1>Daily Report</h1>
       <div class="sub">Laporan kegiatan harian agronomis</div>
     </div>
-    <span class="ver-badge" id="verBadge">v1.3.3</span>
+    <span class="ver-badge" id="verBadge">v1.3.4</span>
     <div class="top-actions">
       <span class="autosave"><span class="dot"></span><span id="autosaveTxt">Autosave aktif</span></span>
       <span id="userBar" style="display:contents"></span>
@@ -250,7 +250,13 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 "use strict";
-/* ================= Daily Report v1.3.1 =================
+/* ================= Daily Report v1.3.4 =================
+   v1.3.4: Log Aktivitas HANYA bisa dilihat admin utama (username
+   admin) — menu/tombolnya tidak tampil untuk anggota edit maupun
+   lihat saja, dan halaman log ditolak untuk bukan admin.
+   Pencatatan log tetap jalan untuk semua akun; data pribadi per
+   akun tidak berubah. (Menggantikan v1.3.3 yang menampilkan log
+   milik sendiri ke anggota.)
    v1.3.1: login campuran, data PRIBADI per akun. Admin memakai kunci
    data lama apa adanya; anggota lain kunci berimbuhan username dan
    mulai kosong (snapshot juga per akun). Hak akses akses:'edit'|
@@ -277,7 +283,7 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
    dipulihkan. Output laporan tetap Desain A Formal Kop Hijau (v1.1.0).
    Sistem mandiri, login lokal di perangkat. Data tersimpan lokal
    (localStorage). Pertama dibuka kosong, siap tambah kegiatan. */
-var APP_VERSION = "1.3.3";
+var APP_VERSION = "1.3.4";
 var LS_KEY = "daily-report-v1";
 var LS_SNAP = "daily-report-snapshots-v1";
 var LS_WIPE = "daily-report-wipe-v122";
@@ -764,11 +770,15 @@ function renderNav(){
     b.addEventListener("click",function(){ go(b.getAttribute("data-nav")); });
   });
 }
-function go(view){ currentView=view; renderNav(); render(); window.scrollTo(0,0); }
+function go(view){
+  if(view==="logAktivitas"&&!isAdmin()){ toast("🔒 Log Aktivitas hanya bisa dilihat admin utama."); view="lainnya"; }
+  currentView=view; renderNav(); render(); window.scrollTo(0,0);
+}
 function render(){
   renderUserBar();
   var v=document.getElementById("view");
   if(!currentUser()){ v.innerHTML=viewLogin(); bindView(); return; }
+  if(currentView==="logAktivitas"&&!isAdmin()) currentView="lainnya";
   var fn={beranda:viewBeranda,persiapan:viewPersiapan,realisasi:viewRealisasi,evaluasi:viewEvaluasi,rekap:viewRekap,ekspor:viewEkspor,lainnya:viewLainnya,
     infoLogin:viewInfoLogin,kelolaPengguna:viewKelolaPengguna,logAktivitas:viewLogAktivitas}[currentView]||viewBeranda;
   v.innerHTML=fn();
@@ -1971,7 +1981,7 @@ function viewInfoLogin(){
     '<p class="small" style="line-height:1.7;background:var(--soft);border-radius:12px;padding:12px 14px">Login ini <b>lokal di perangkat</b>, bukan akun server/online. <b>Data pribadi per akun</b>: kegiatan, snapshot, backup, dan laporan mengikuti akun yang masuk; data akun lain tidak tampil di sini. Akun, sesi, dan log aktivitas hanya tersimpan di perangkat ini dan tetap berfungsi offline.</p>'+
     '<div class="row" style="margin-top:14px">'+
     (isAdmin()?'<button class="btn btn-primary" data-action="goto" data-view="kelolaPengguna" type="button">👥 Kelola Pengguna</button>':"")+
-    '<button class="btn" data-action="goto" data-view="logAktivitas" type="button">🧾 Log Aktivitas ('+logStore.length+')</button>'+
+    (isAdmin()?'<button class="btn" data-action="goto" data-view="logAktivitas" type="button">🧾 Log Aktivitas ('+logStore.length+')</button>':"")+
     '<button class="btn" data-action="goto" data-view="lainnya" type="button">⚙️ Lainnya</button></div></div>';
   html+='<div class="card"><h3>🔑 Ganti Password</h3>'+
     '<form id="formGantiPassword"><div class="form-grid">'+
@@ -2082,12 +2092,12 @@ function formResetPassword(u){
 }
 var logFilter="Semua", logSearch="";
 var LOG_JENIS=["Login","Data","Impor","Ekspor","Backup","Pengguna","Sistem"];
-/* Log pribadi per akun: admin utama melihat semua, anggota hanya
-   log miliknya sendiri (detail log memuat nama kegiatan). */
+/* Log Aktivitas hanya untuk admin utama: anggota (edit maupun
+   lihat saja) tidak melihat log sama sekali. Pencatatan log tetap
+   berjalan untuk semua akun (addLog tidak berubah). */
 function logTerlihat(){
   if(isAdmin()) return logStore;
-  if(!activeDataUser) return [];
-  return logStore.filter(function(l){return l.username===activeDataUser;});
+  return [];
 }
 function logFiltered(){
   var q=logSearch.trim().toLowerCase();
@@ -2102,6 +2112,7 @@ function logPill(jenis){
   return '<span class="pill '+cls+'">'+esc(jenis)+'</span>';
 }
 function viewLogAktivitas(){
+  if(!isAdmin()) return '<h2 class="view-title">Log Aktivitas</h2><div class="card"><div class="empty"><p>🔒 Log Aktivitas hanya bisa dilihat admin utama.</p></div></div>';
   var list=logFiltered();
   var html='<h2 class="view-title">Log Aktivitas</h2><p class="view-sub">'+logStore.length+' catatan di perangkat ini (maks. 500 terakhir). Login gagal tercatat tanpa password.</p>';
   html+='<div class="card"><div class="form-grid">'+
@@ -2125,6 +2136,7 @@ function viewLogAktivitas(){
   return html;
 }
 function exportLog(){
+  if(!requireAdmin("mengekspor log aktivitas")) return;
   var list=logFiltered();
   if(!list.length){ toast("Tidak ada log untuk diekspor."); return; }
   var txt=["LOG AKTIVITAS DAILY REPORT v"+APP_VERSION,
@@ -2172,16 +2184,16 @@ function ringkasanData(s){
 }
 function viewLainnya(){
   var snaps=loadSnapshots();
-  var html='<h2 class="view-title">Lainnya</h2><p class="view-sub">Info login &amp; log aktivitas, backup terpadu (snapshot, checksum, preview sebelum pulihkan), checklist uji perangkat, versi &amp; update, dan reset kosong.</p>';
+  var html='<h2 class="view-title">Lainnya</h2><p class="view-sub">'+(isAdmin()?"Info login &amp; log aktivitas, ":"Info login, ")+'backup terpadu (snapshot, checksum, preview sebelum pulihkan), checklist uji perangkat, versi &amp; update, dan reset kosong.</p>';
   var uLogin=currentUser();
-  html+='<div class="card"><h3>👤 Akun &amp; Log</h3>'+
+  html+='<div class="card"><h3>👤 Akun'+(isAdmin()?" &amp; Log":"")+'</h3>'+
     '<dl class="kv">'+kv("Masuk sebagai",uLogin?(uLogin.nama+" · "+uLogin.jabatan+" · @"+uLogin.username):"—")+
     kv("Peran / hak akses",uLogin?peranLabel(uLogin):"—")+kv("Data","Data pribadi per akun")+
     kv("Login terakhir",uLogin?fmtWaktu(authStore.lastLogin[uLogin.username]):"—")+
-    kv("Log aktivitas",logTerlihat().length+" catatan"+(logTerlihat().length?" · terakhir: "+logTerlihat()[0].aksi+" ("+fmtWaktu(logTerlihat()[0].waktu)+")":""))+'</dl>'+
+    (isAdmin()?kv("Log aktivitas",logTerlihat().length+" catatan"+(logTerlihat().length?" · terakhir: "+logTerlihat()[0].aksi+" ("+fmtWaktu(logTerlihat()[0].waktu)+")":"")):"")+'</dl>'+
     '<div class="row"><button class="btn btn-primary" data-action="goto" data-view="infoLogin" type="button">👤 Info Login</button>'+
     (isAdmin()?'<button class="btn" data-action="goto" data-view="kelolaPengguna" type="button">👥 Kelola Pengguna ('+authStore.users.length+' ID)</button>':"")+
-    '<button class="btn" data-action="goto" data-view="logAktivitas" type="button">🧾 Log Aktivitas</button>'+
+    (isAdmin()?'<button class="btn" data-action="goto" data-view="logAktivitas" type="button">🧾 Log Aktivitas</button>':"")+
     '<button class="btn btn-danger" data-action="logout" type="button">Keluar</button></div></div>';
 
   html+='<div class="card"><h3>💾 Backup Terpadu</h3>'+
@@ -2632,12 +2644,13 @@ function bindActions(root){
          hanya hak edit (lihat saja ditolak dengan pesan jelas) */
       var AKSI_ADMIN=["hapus-kegiatan","hapus-rencana","hapus-realisasi-harian","hapus-aktivitas",
         "hapus-evaluasi","hapus-pengguna","snapshot-hapus","log-hapus","reset-kosong",
-        "reset-data-pengguna","tambah-pengguna","edit-pengguna","reset-password"];
+        "reset-data-pengguna","tambah-pengguna","edit-pengguna","reset-password","log-ekspor"];
       var AKSI_EDIT=["tambah-kegiatan","edit-kegiatan","tambah-rencana","edit-rencana",
         "tambah-realisasi-harian","edit-realisasi-harian","tambah-aktivitas","edit-aktivitas",
         "tambah-evaluasi","edit-evaluasi","mulai-kegiatan","selesai-kegiatan",
         "snapshot-buat","snapshot-preview"];
       if(AKSI_ADMIN.indexOf(act)>=0 && !requireAdmin(
+          act==="log-ekspor" ? "mengekspor log aktivitas" :
           act.indexOf("hapus-")===0||act==="snapshot-hapus"||act==="log-hapus" ? "menghapus data" :
           act==="reset-kosong"||act==="reset-data-pengguna" ? "mereset data" : "mengelola pengguna")) return;
       if(AKSI_EDIT.indexOf(act)>=0 && !requireEdit("menambah/mengubah data")) return;
