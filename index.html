@@ -226,7 +226,7 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
       <h1>Daily Report</h1>
       <div class="sub">Laporan kegiatan harian agronomis</div>
     </div>
-    <span class="ver-badge" id="verBadge">v1.3.6</span>
+    <span class="ver-badge" id="verBadge">v1.3.7</span>
     <div class="top-actions">
       <span class="autosave"><span class="dot"></span><span id="autosaveTxt">Autosave aktif</span></span>
       <span id="userBar" style="display:contents"></span>
@@ -250,7 +250,17 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 "use strict";
-/* ================= Daily Report v1.3.6 =================
+/* ================= Daily Report v1.3.7 =================
+   v1.3.7: Terima Update gabung — pulihkan backup/JSON hasil kini
+   pratinjau dulu: entitas baru ditambahkan, yang sama tapi beda
+   isi diambil yang terakhir diubah (updatedAt per entitas), yang
+   cuma ada di perangkat tetap, yang sudah dihapus di file ikut
+   terhapus (tombstone penanda hapus ikut backup). Tombol utama
+   Gabungkan Data, pilihan Timpa Semua (cara lama), Batal.
+   Backup lama tanpa updatedAt/tombstone tetap diterima: isinya
+   tidak menimpa diam-diam, versi perangkat dipertahankan dan
+   ditandai di pratinjau. Gabung hanya ke akun aktif.
+   v1.3.6:
    v1.3.6: gudang berkas — foto aktivitas dipindah dari localStorage
    ke IndexedDB lokal (db daily-report-lampiran, kunci per
    username|kegiatan|aktivitas) agar kuota localStorage tidak cepat
@@ -292,12 +302,14 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
    dipulihkan. Output laporan tetap Desain A Formal Kop Hijau (v1.1.0).
    Sistem mandiri, login lokal di perangkat. Data tersimpan lokal
    (localStorage). Pertama dibuka kosong, siap tambah kegiatan. */
-var APP_VERSION = "1.3.6";
+var APP_VERSION = "1.3.7";
 var LS_KEY = "daily-report-v1";
 var LS_SNAP = "daily-report-snapshots-v1";
 var LS_WIPE = "daily-report-wipe-v122";
 var LS_AUTH = "daily-report-auth-v1";
 var LS_LOG = "daily-report-log-v1";
+var baselineEntitas = null; /* tanda isi entitas terakhir tersimpan, untuk cap updatedAt */
+var SUB_JENIS=["rencana","aktivitas","evaluasi","realisasiHarian"];
 var KATEGORI = ["Observasi Lapangan","Diskusi / Rapat","Perjalanan","Administrasi / Laporan","Pelatihan / Sosialisasi","Pengambilan Sampel","Lainnya"];
 var JENIS = ["Observasi Kebun","Kunjungan Pelanggan","Pelatihan","Rapat / Diskusi","Survey Lahan","Pendampingan Teknis","Lainnya"];
 var STATUS_EVAL = ["Tercapai","Sebagian","Belum Tercapai"];
@@ -357,6 +369,7 @@ function validISODate(v){
     new Date(v+"T00:00:00Z").toISOString().slice(0,10)===v;
 }
 function picAktualOf(a){ return (a&&(a.picAktual||a.pic))||""; }
+function validWaktu(v){ return typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)&&!isNaN(Date.parse(v)); }
 function rencanaLabel(k,a){
   if(!a) return "";
   var r=(k.rencana||[]).filter(function(x){return x.id===a.rencanaId;})[0];
@@ -378,13 +391,15 @@ function normalizeKegiatan(k){
   if(!validISODate(k.tglSelesai)||k.tglSelesai<k.tglMulai) k.tglSelesai=k.tglMulai;
   ["wilayah","perusahaan","divisi","pj","tim","jenis","tujuan","mulaiAt","selesaiAt"].forEach(function(f){ k[f]=str(k[f]); });
   if(["Persiapan","Berlangsung","Selesai"].indexOf(k.status)<0) k.status="Persiapan";
+  k.updatedAt=validWaktu(k.updatedAt)?k.updatedAt:"";
   var seenRencana={}, petaRencana={};
   k.rencana=(Array.isArray(k.rencana)?k.rencana:[]).map(function(r){
     r=(r&&typeof r==="object")?r:{};
     var idBaru=safeId(r.id,seenRencana);
     if(str(r.id)&&!petaRencana[str(r.id)]) petaRencana[str(r.id)]=idBaru;
     return {id:idBaru,tanggal:validISODate(r.tanggal)?r.tanggal:k.tglMulai,
-      rencana:str(r.rencana),target:str(r.target),pic:str(r.pic),lokasi:str(r.lokasi),excelId:str(r.excelId)};
+      rencana:str(r.rencana),target:str(r.target),pic:str(r.pic),lokasi:str(r.lokasi),excelId:str(r.excelId),
+      updatedAt:validWaktu(r.updatedAt)?r.updatedAt:""};
   });
   var seenAktivitas={};
   k.aktivitas=(Array.isArray(k.aktivitas)?k.aktivitas:[]).map(function(a){
@@ -399,20 +414,23 @@ function normalizeKegiatan(k){
       rencanaId:petaRencana[str(a.rencanaId)]||(/^[A-Za-z0-9_-]{1,80}$/.test(str(a.rencanaId))?str(a.rencanaId):""),
       rencanaLabel:str(a.rencanaLabel),
       rencanaTuntas:!!a.rencanaTuntas,targetCapaian:str(a.targetCapaian),
-      foto:safeFoto(a.foto),fotoAda:!!(safeFoto(a.foto)||a.fotoAda),fotoNama:str(a.fotoNama)};
+      foto:safeFoto(a.foto),fotoAda:!!(safeFoto(a.foto)||a.fotoAda),fotoNama:str(a.fotoNama),
+      updatedAt:validWaktu(a.updatedAt)?a.updatedAt:""};
   });
   var seenEvaluasi={};
   k.evaluasi=(Array.isArray(k.evaluasi)?k.evaluasi:[]).map(function(e){
     e=(e&&typeof e==="object")?e:{};
     return {id:safeId(e.id,seenEvaluasi),tanggal:validISODate(e.tanggal)?e.tanggal:k.tglMulai,
       status:STATUS_EVAL.indexOf(e.status)>=0?e.status:"Sebagian",
-      catatan:str(e.catatan),kendala:str(e.kendala),tindakLanjut:str(e.tindakLanjut)};
+      catatan:str(e.catatan),kendala:str(e.kendala),tindakLanjut:str(e.tindakLanjut),
+      updatedAt:validWaktu(e.updatedAt)?e.updatedAt:""};
   });
   var seenHarian={};
   k.realisasiHarian=(Array.isArray(k.realisasiHarian)?k.realisasiHarian:[]).map(function(h){
     h=(h&&typeof h==="object")?h:{};
     return {id:safeId(h.id,seenHarian),tanggal:validISODate(h.tanggal)?h.tanggal:k.tglMulai,
-      topik:str(h.topik||h.name),targetCapaian:str(h.targetCapaian||h.target)};
+      topik:str(h.topik||h.name),targetCapaian:str(h.targetCapaian||h.target),
+      updatedAt:validWaktu(h.updatedAt)?h.updatedAt:""};
   });
   return k;
 }
@@ -422,6 +440,11 @@ function normalizeState(s){
   var seenKegiatan={};
   s.kegiatan.forEach(function(k){ k.id=safeId(k.id,seenKegiatan); });
   if(!s.checklist||typeof s.checklist!=="object"||Array.isArray(s.checklist)) s.checklist={};
+  s.tombstones=(Array.isArray(s.tombstones)?s.tombstones:[]).filter(function(t){
+    return t&&["kegiatan","rencana","aktivitas","evaluasi","realisasiHarian"].indexOf(t.jenis)>=0&&
+      /^[A-Za-z0-9_-]{1,80}$/.test(str(t.id))&&validWaktu(t.deletedAt);
+  }).map(function(t){ return {jenis:t.jenis,kegiatanId:str(t.kegiatanId),id:str(t.id),
+    deletedAt:t.deletedAt,label:str(t.label)}; }).slice(-500);
   if(!s.kegiatan.some(function(k){return k.id===s.activeId;}))
     s.activeId=s.kegiatan.length?s.kegiatan[0].id:null;
   s.version=APP_VERSION;
@@ -509,7 +532,7 @@ function parsePlanningJSON(p){
 
 /* ---------- data awal: kosong ---------- */
 function stateKosong(){
-  return { version:APP_VERSION, kegiatan:[], activeId:null, checklist:{}, lastUpdateCheck:"" };
+  return { version:APP_VERSION, kegiatan:[], activeId:null, checklist:{}, lastUpdateCheck:"", tombstones:[] };
 }
 
 /* ---------- data pribadi per akun ----------
@@ -536,7 +559,7 @@ function adaKunciPerAkun(){
 }
 var activeDataUser = sessionUsernameRaw();
 var state = loadForUser(activeDataUser);
-function loadForUser(username){
+function loadForUserMentah(username){
   username=String(username||"").trim().toLowerCase();
   if(!username) return stateKosong();
   /* Migrasi v1.2.2 (sekali jalan): tanpa tanda LS_WIPE, data &
@@ -569,6 +592,11 @@ function loadForUser(username){
   try{ localStorage.setItem(key, JSON.stringify(kosong)); }catch(e){}
   return kosong;
 }
+function loadForUser(username){
+  var s=loadForUserMentah(username);
+  catatBaseline(s);
+  return s;
+}
 function load(){ return loadForUser(activeDataUser); }
 /* Simpan pusat: hanya akun aktif, hanya hak edit. Akun lihat saja
    ditolak di sini juga (selain guard tiap aksi/form). */
@@ -579,6 +607,7 @@ function save(msg){
     toast("🔒 Akun lihat saja — perubahan tidak disimpan. Hubungi admin bila perlu hak edit.");
     return false;
   }
+  capUpdatedAt();
   try{
     localStorage.setItem(LS_WIPE, "1");
     localStorage.setItem(dataKeyFor(activeDataUser), JSON.stringify(stateTanpaFoto(state)));
@@ -726,6 +755,216 @@ function muatFotoUser(username){
   }).catch(function(){});
   if(navigator.storage&&navigator.storage.persist)
     navigator.storage.persist().catch(function(){});
+}
+/* ---------- Terima Update gabung (updatedAt + tombstone) ---------- */
+var LABEL_JENIS={kegiatan:"Kegiatan",rencana:"Rencana",aktivitas:"Aktivitas",
+  evaluasi:"Evaluasi",realisasiHarian:"Realisasi harian"};
+function labelEntitas(jenis,e){
+  if(!e) return "";
+  return jenis==="kegiatan"?e.judul:jenis==="rencana"?e.rencana:
+    jenis==="aktivitas"?e.judul:jenis==="evaluasi"?(e.tanggal+" "+e.status):(e.topik||e.tanggal);
+}
+function tandaSatu(jenis,e){
+  var salin={};
+  Object.keys(e).forEach(function(f){
+    if(f==="updatedAt"||f==="foto") return;
+    if(SUB_JENIS.indexOf(f)>=0) return;
+    salin[f]=e[f];
+  });
+  if(jenis==="aktivitas"&&e.foto){
+    var h=0; for(var i=0;i<e.foto.length;i+=97) h=(h*31+e.foto.charCodeAt(i))>>>0;
+    salin._foto=e.foto.length+":"+h;
+  }
+  return JSON.stringify(salin);
+}
+function petaTanda(s){
+  var peta={};
+  (s.kegiatan||[]).forEach(function(k){
+    peta["kegiatan|"+k.id]=tandaSatu("kegiatan",k);
+    SUB_JENIS.forEach(function(jenis){
+      (k[jenis]||[]).forEach(function(e){ peta[jenis+"|"+k.id+"|"+e.id]=tandaSatu(jenis,e); });
+    });
+  });
+  return peta;
+}
+function catatBaseline(s){ baselineEntitas=petaTanda(s||state); }
+/* Cap updatedAt hanya entitas yang berubah sejak tersimpan terakhir,
+   supaya gabung antar perangkat tahu mana yang terakhir diubah. */
+function capUpdatedAt(){
+  if(!baselineEntitas){ catatBaseline(state); return; }
+  var sekarang=new Date().toISOString();
+  (state.kegiatan||[]).forEach(function(k){
+    if(baselineEntitas["kegiatan|"+k.id]!==tandaSatu("kegiatan",k)) k.updatedAt=sekarang;
+    SUB_JENIS.forEach(function(jenis){
+      (k[jenis]||[]).forEach(function(e){
+        if(baselineEntitas[jenis+"|"+k.id+"|"+e.id]!==tandaSatu(jenis,e)) e.updatedAt=sekarang;
+      });
+    });
+  });
+  catatBaseline(state);
+}
+function catatTombstone(jenis,kegiatanId,id,label){
+  if(!Array.isArray(state.tombstones)) state.tombstones=[];
+  state.tombstones=state.tombstones.filter(function(t){
+    return !(t.jenis===jenis&&t.kegiatanId===kegiatanId&&t.id===id);
+  });
+  state.tombstones.push({jenis:jenis,kegiatanId:kegiatanId||"",id:id,
+    deletedAt:new Date().toISOString(),label:label||""});
+  state.tombstones=state.tombstones.slice(-500);
+}
+function fmtJamUbah(iso){
+  if(!validWaktu(iso)) return "tanpa jam ubah";
+  var d=new Date(iso);
+  return fmtTglSingkat(iso.slice(0,10))+" "+String(d.getHours()).padStart(2,"0")+":"+
+    String(d.getMinutes()).padStart(2,"0");
+}
+/* Hitung hasil gabung data masuk ke data lokal (tidak mengubah
+   keduanya). Keputusan per entitas berdasar updatedAt; tanpa jam
+   ubah di salah satu sisi, versi perangkat dipertahankan. */
+function hitungGabung(lokal,masuk){
+  var hasil=JSON.parse(JSON.stringify(lokal));
+  if(!Array.isArray(hasil.tombstones)) hasil.tombstones=[];
+  var baru=[],diperbarui=[],dihapus=[],dipertahankan=[],tetap=0,fotoHapus=[];
+  function tombstoneDi(daftar,jenis,kegiatanId,id){
+    return (daftar||[]).filter(function(t){
+      return t.jenis===jenis&&t.id===id&&(jenis==="kegiatan"||t.kegiatanId===kegiatanId);
+    })[0]||null;
+  }
+  function putuskan(jenis,label,isiLokal,isiMasuk){
+    /* -> "masuk" | "lokal" + alasan */
+    if(isiLokal===isiMasuk) return null;
+    return true;
+  }
+  function banding(jenis,kegJudul,eLokal,eMasuk,terapkan){
+    if(tandaSatu(jenis,eLokal)===tandaSatu(jenis,eMasuk)) return;
+    var nama=LABEL_JENIS[jenis]+" “"+labelEntitas(jenis,eMasuk||eLokal)+"”"+
+      (kegJudul?" ("+kegJudul+")":"");
+    if(validWaktu(eMasuk.updatedAt)&&(!validWaktu(eLokal.updatedAt)||eMasuk.updatedAt>eLokal.updatedAt)){
+      terapkan();
+      diperbarui.push(nama+" — file lebih baru ("+fmtJamUbah(eMasuk.updatedAt)+
+        " > perangkat "+fmtJamUbah(eLokal.updatedAt)+")");
+    }else if(validWaktu(eLokal.updatedAt)&&validWaktu(eMasuk.updatedAt)&&eLokal.updatedAt>eMasuk.updatedAt){
+      dipertahankan.push(nama+" — perangkat lebih baru ("+fmtJamUbah(eLokal.updatedAt)+
+        " > file "+fmtJamUbah(eMasuk.updatedAt)+")");
+    }else{
+      dipertahankan.push(nama+" — isi beda tapi "+
+        (!validWaktu(eMasuk.updatedAt)||!validWaktu(eLokal.updatedAt)
+          ?"tidak ada jam ubah lengkap, versi perangkat dipertahankan"
+          :"jam ubah sama, versi perangkat dipertahankan"));
+    }
+  }
+  (masuk.kegiatan||[]).forEach(function(kM){
+    var kH=hasil.kegiatan.filter(function(x){return x.id===kM.id;})[0];
+    if(!kH){
+      var tL=tombstoneDi(hasil.tombstones,"kegiatan","",kM.id);
+      if(tL&&(!validWaktu(kM.updatedAt)||tL.deletedAt>=kM.updatedAt)){
+        dihapus.push("Kegiatan “"+kM.judul+"” — sudah dihapus di perangkat ("+
+          fmtJamUbah(tL.deletedAt)+"), tidak dimunculkan lagi");
+        return;
+      }
+      hasil.kegiatan.push(JSON.parse(JSON.stringify(kM)));
+      baru.push("Kegiatan “"+kM.judul+"”");
+      SUB_JENIS.forEach(function(jenis){
+        (kM[jenis]||[]).forEach(function(e){
+          baru.push(LABEL_JENIS[jenis]+" “"+labelEntitas(jenis,e)+"” ("+kM.judul+")");
+        });
+      });
+      return;
+    }
+    banding("kegiatan","",kH,kM,function(){
+      Object.keys(kM).forEach(function(f){
+        if(SUB_JENIS.indexOf(f)<0) kH[f]=kM[f];
+      });
+    });
+    SUB_JENIS.forEach(function(jenis){
+      var idMasuk={};
+      (kM[jenis]||[]).forEach(function(eM){
+        idMasuk[eM.id]=1;
+        var eH=kH[jenis].filter(function(x){return x.id===eM.id;})[0];
+        if(!eH){
+          var tL=tombstoneDi(hasil.tombstones,jenis,kM.id,eM.id);
+          if(tL&&(!validWaktu(eM.updatedAt)||tL.deletedAt>=eM.updatedAt)){
+            dihapus.push(LABEL_JENIS[jenis]+" “"+labelEntitas(jenis,eM)+"” ("+kM.judul+
+              ") — sudah dihapus di perangkat ("+fmtJamUbah(tL.deletedAt)+")");
+            return;
+          }
+          kH[jenis].push(JSON.parse(JSON.stringify(eM)));
+          baru.push(LABEL_JENIS[jenis]+" “"+labelEntitas(jenis,eM)+"” ("+kM.judul+")");
+          return;
+        }
+        banding(jenis,kM.judul,eH,eM,function(){
+          var fotoLokal=eH.foto;
+          Object.keys(eM).forEach(function(f){ eH[f]=eM[f]; });
+          if(jenis==="aktivitas"&&!safeFoto(eH.foto)&&safeFoto(fotoLokal)&&eH.fotoAda)
+            eH.foto=fotoLokal; /* file snapshot tanpa isi foto: foto perangkat tetap */
+        });
+      });
+      kH[jenis].forEach(function(eH){
+        if(!idMasuk[eH.id]&&!tombstoneDi(masuk.tombstones,jenis,kM.id,eH.id)) tetap++;
+      });
+    });
+  });
+  /* kegiatan cuma di perangkat: tetap */
+  hasil.kegiatan.forEach(function(kH){
+    if(!(masuk.kegiatan||[]).some(function(x){return x.id===kH.id;})&&
+       !tombstoneDi(masuk.tombstones,"kegiatan","",kH.id)){
+      tetap++;
+      SUB_JENIS.forEach(function(jenis){ tetap+=(kH[jenis]||[]).length; });
+    }
+  });
+  /* tombstone dari file: hapus entitas yang masih ada bila hapusnya
+     lebih baru (atau entitas tanpa jam ubah) */
+  (masuk.tombstones||[]).forEach(function(t){
+    if(t.jenis==="kegiatan"){
+      var kH=hasil.kegiatan.filter(function(x){return x.id===t.id;})[0];
+      if(kH&&(!validWaktu(kH.updatedAt)||t.deletedAt>=kH.updatedAt)){
+        (kH.aktivitas||[]).forEach(function(a){ fotoHapus.push([kH.id,a.id]); });
+        hasil.kegiatan=hasil.kegiatan.filter(function(x){return x.id!==t.id;});
+        dihapus.push("Kegiatan “"+kH.judul+"” — dihapus di file ("+fmtJamUbah(t.deletedAt)+")");
+      }else if(kH){
+        dipertahankan.push("Kegiatan “"+kH.judul+"” — dihapus di file ("+fmtJamUbah(t.deletedAt)+
+          ") tapi diubah lebih baru di perangkat ("+fmtJamUbah(kH.updatedAt)+"), dipertahankan");
+      }
+    }else{
+      var keg=hasil.kegiatan.filter(function(x){return x.id===t.kegiatanId;})[0];
+      if(!keg) return;
+      var eH=keg[t.jenis].filter(function(x){return x.id===t.id;})[0];
+      if(eH&&(!validWaktu(eH.updatedAt)||t.deletedAt>=eH.updatedAt)){
+        if(t.jenis==="aktivitas") fotoHapus.push([keg.id,eH.id]);
+        keg[t.jenis]=keg[t.jenis].filter(function(x){return x.id!==t.id;});
+        dihapus.push(LABEL_JENIS[t.jenis]+" “"+labelEntitas(t.jenis,eH)+"” ("+keg.judul+
+          ") — dihapus di file ("+fmtJamUbah(t.deletedAt)+")");
+      }else if(eH){
+        dipertahankan.push(LABEL_JENIS[t.jenis]+" “"+labelEntitas(t.jenis,eH)+"” ("+keg.judul+
+          ") — dihapus di file tapi diubah lebih baru di perangkat, dipertahankan");
+      }
+    }
+  });
+  /* gabung tombstone kedua sisi (terbaru per entitas), buang yang
+     entitasnya hidup lagi lebih baru dari hapusnya */
+  var petaT={};
+  hasil.tombstones.concat(masuk.tombstones||[]).forEach(function(t){
+    var kunci=t.jenis+"|"+t.kegiatanId+"|"+t.id;
+    if(!petaT[kunci]||t.deletedAt>petaT[kunci].deletedAt) petaT[kunci]=t;
+  });
+  hasil.tombstones=Object.keys(petaT).map(function(k){return petaT[k];}).filter(function(t){
+    var hidup=null;
+    if(t.jenis==="kegiatan")
+      hidup=hasil.kegiatan.filter(function(x){return x.id===t.id;})[0];
+    else{
+      var keg=hasil.kegiatan.filter(function(x){return x.id===t.kegiatanId;})[0];
+      if(keg) hidup=keg[t.jenis].filter(function(x){return x.id===t.id;})[0];
+    }
+    return !hidup||!validWaktu(hidup.updatedAt)||t.deletedAt>=hidup.updatedAt;
+  }).slice(-500);
+  /* checklist: kunci yang belum ada di perangkat ikut masuk */
+  Object.keys(masuk.checklist||{}).forEach(function(kunci){
+    if(!(kunci in hasil.checklist)) hasil.checklist[kunci]=masuk.checklist[kunci];
+  });
+  if(!hasil.kegiatan.some(function(k){return k.id===hasil.activeId;}))
+    hasil.activeId=hasil.kegiatan.length?hasil.kegiatan[0].id:null;
+  return {state:normalizeState(hasil),baru:baru,diperbarui:diperbarui,
+    dihapus:dihapus,dipertahankan:dipertahankan,tetap:tetap,fotoHapus:fotoHapus};
 }
 function activeKegiatan(){
   var k = state.kegiatan.filter(function(x){return x.id===state.activeId;})[0];
@@ -1737,6 +1976,7 @@ function exportJSON(){
   checksum(JSON.stringify(keg)).then(function(cs){
     var data={app:"daily-report",version:APP_VERSION,packageType:"hasil-kegiatan",
       exportedAt:new Date().toISOString(),exportedBy:activeDataUser,checksum:cs,kegiatan:keg,
+      tombstones:(state.tombstones||[]).filter(function(t){return t.kegiatanId===k.id||t.id===k.id;}),
       rekap:{pctRealisasi:r.pctRealisasi,skorKetercapaian:r.skorEval,totalMenit:r.totalMenit,
         pctKelengkapan:r.pctLengkap,rencanaTuntas:r.rencanaTuntas,perKategori:r.perKategori}};
     downloadBlob(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),
@@ -2640,37 +2880,66 @@ function previewRestore(data,checksumVal,sourceLabel){
   var valid=data&&Array.isArray(data.kegiatan);
   if(!valid){ toast("⚠️ File backup tidak valid untuk Daily Report."); return; }
   data=normalizeState(JSON.parse(JSON.stringify(data)));
-  var daftar=data.kegiatan.map(function(k){
-    return '<li><b>'+esc(k.judul)+'</b> — '+fmtTglSingkat(k.tglMulai)+' s/d '+fmtTglSingkat(k.tglSelesai)+
-      ' · '+k.rencana.length+' rencana · '+k.aktivitas.length+' aktivitas · '+k.evaluasi.length+' evaluasi</li>';
-  }).join("");
-  openSheet(sheetHead("👁️ Preview Backup — "+esc(sourceLabel),
-    "Periksa isi backup sebelum memulihkan. Data saat ini ("+ringkasanData(state)+") akan diganti seluruhnya.")+
-    '<dl class="kv">'+kv("Isi backup",ringkasanData(data))+
-    kv("Checksum",checksumVal?checksumVal:"(tidak ada di file)")+'</dl>'+
-    (daftar?'<ul class="small" style="line-height:1.9;padding-left:18px">'+daftar+'</ul>':'<p class="small muted">Backup kosong (0 kegiatan).</p>')+
-    '<div class="row" style="margin-top:14px"><button class="btn btn-primary" id="restoreOk" type="button">Pulihkan Data Ini</button>'+
+  var gabung=hitungGabung(state,data);
+  function daftarJudul(judul,daftar){
+    if(!daftar.length) return "";
+    return '<h3 style="font-size:14px;margin:12px 0 4px">'+judul+' ('+daftar.length+')</h3>'+
+      '<ul class="small" style="line-height:1.8;padding-left:18px;margin:0">'+
+      daftar.map(function(x){return '<li>'+esc(x)+'</li>';}).join("")+'</ul>';
+  }
+  openSheet(sheetHead("👁️ Terima Update — "+esc(sourceLabel),
+    "Pratinjau gabung ke data akun @"+esc(activeDataUser)+" di perangkat ini. "+
+    "Belum ada data yang berubah; pilih Gabungkan Data untuk menerapkan.")+
+    '<dl class="kv">'+
+    kv("Isi file",ringkasanData(data))+
+    kv("Data perangkat",ringkasanData(state))+
+    kv("Checksum",checksumVal?checksumVal:"(tidak ada di file)")+
+    kv("Hasil gabung","+"+gabung.baru.length+" baru · "+gabung.diperbarui.length+
+      " diperbarui · "+gabung.tetap+" tetap di perangkat · "+gabung.dihapus.length+" dihapus")+'</dl>'+
+    daftarJudul("➕ Baru ditambahkan",gabung.baru)+
+    daftarJudul("🔄 Diperbarui dari file",gabung.diperbarui)+
+    daftarJudul("🗑️ Dihapus mengikuti file/perangkat",gabung.dihapus)+
+    daftarJudul("🛡️ Dipertahankan versi perangkat",gabung.dipertahankan)+
+    '<p class="small muted" style="line-height:1.7;margin-top:12px">'+gabung.tetap+
+    ' entitas cuma ada di perangkat tetap tidak hilang. '+
+    'Timpa Semua mengganti seluruh data akun ini dengan isi file (cara lama).</p>'+
+    '<div class="row" style="margin-top:14px"><button class="btn btn-primary" id="gabungOk" type="button">Gabungkan Data</button>'+
+    '<button class="btn" id="restoreOk" type="button">Timpa Semua (cara lama)</button>'+
     '<button class="btn" data-action="tutup-sheet" type="button">Batal</button></div>');
   bindActions(document.getElementById("sheet"));
+  function bersihkanGudangFoto(hasilState,fotoHapus){
+    var fotoAda={};
+    hasilState.kegiatan.forEach(function(k){ k.aktivitas.forEach(function(a){
+      if(safeFoto(a.foto)) fotoAda[kunciFoto(activeDataUser,k.id,a.id)]=1;
+    });});
+    var janji=(fotoHapus||[]).map(function(p){ return hapusFotoIDB(activeDataUser,p[0],p[1]); });
+    return Promise.all(janji).then(function(){ return idbLampiran("keys"); })
+      .then(function(kunci){
+        return Promise.all((kunci||[]).filter(function(kk){
+          return String(kk).indexOf(activeDataUser+"|")===0&&!fotoAda[kk]&&
+            !hasilState.kegiatan.some(function(k){ return k.aktivitas.some(function(a){
+              return kunciFoto(activeDataUser,k.id,a.id)===kk&&a.fotoAda; }); });
+        }).map(function(kk){ return idbLampiran("delete",kk); }));
+      }).catch(function(){}).then(function(){ return muatFotoUser(activeDataUser); });
+  }
+  document.getElementById("gabungOk").addEventListener("click",function(){
+    if(!requireEdit("memulihkan data")) return;
+    state=gabung.state;
+    catatBaseline(state);
+    bersihkanGudangFoto(state,gabung.fotoHapus);
+    addLog("Backup","Terima Update digabung","Gabung dari "+sourceLabel+": +"+gabung.baru.length+
+      " baru, "+gabung.diperbarui.length+" diperbarui, "+gabung.tetap+" tetap, "+
+      gabung.dihapus.length+" dihapus. Hasil: "+ringkasanData(state)+".",{kegiatan:""});
+    save("✅ Data digabung: +"+gabung.baru.length+" baru, "+gabung.diperbarui.length+
+      " diperbarui, "+gabung.dihapus.length+" dihapus.");
+    closeSheet(); go("beranda");
+  });
   document.getElementById("restoreOk").addEventListener("click",function(){
     if(!requireEdit("memulihkan data")) return;
     state=normalizeState(data);
-    /* gudang foto akun ini diganti mengikuti data pulihan: foto
-       lama yang tidak ada di backup dibuang, foto backup ditulis;
-       snapshot tanpa isi foto tetap memuat foto dari gudang yang
-       masih ada (kunci kegiatan|aktivitas sama). */
-    var fotoPulihan={};
-    state.kegiatan.forEach(function(k){ k.aktivitas.forEach(function(a){
-      if(safeFoto(a.foto)) fotoPulihan[kunciFoto(activeDataUser,k.id,a.id)]=1;
-    });});
-    idbLampiran("keys").then(function(kunci){
-      return Promise.all((kunci||[]).filter(function(kk){
-        return String(kk).indexOf(activeDataUser+"|")===0&&!fotoPulihan[kk]&&
-          !state.kegiatan.some(function(k){ return k.aktivitas.some(function(a){
-            return kunciFoto(activeDataUser,k.id,a.id)===kk&&a.fotoAda; }); });
-      }).map(function(kk){ return idbLampiran("delete",kk); }));
-    }).catch(function(){}).then(function(){ return muatFotoUser(activeDataUser); });
-    addLog("Backup","Data dipulihkan","Pulihkan dari "+sourceLabel+": "+ringkasanData(state)+". Akun, sesi, dan log tidak berubah.",{kegiatan:""});
+    catatBaseline(state);
+    bersihkanGudangFoto(state,[]);
+    addLog("Backup","Data dipulihkan (timpa semua)","Pulihkan dari "+sourceLabel+": "+ringkasanData(state)+". Akun, sesi, dan log tidak berubah.",{kegiatan:""});
     save("✅ Backup dipulihkan: "+ringkasanData(state)+".");
     closeSheet(); go("beranda");
   });
@@ -2767,7 +3036,8 @@ function handleRestoreFile(file){
       var keg=normalizeKegiatan(JSON.parse(JSON.stringify(parsed.kegiatan)));
       var buatState=function(){
         return {version:APP_VERSION,kegiatan:[keg],activeId:keg.id,
-          checklist:state.checklist||{},lastUpdateCheck:state.lastUpdateCheck||""};
+          checklist:state.checklist||{},lastUpdateCheck:state.lastUpdateCheck||"",
+          tombstones:Array.isArray(parsed.tombstones)?parsed.tombstones:[]};
       };
       if(parsed.checksum){
         checksum(JSON.stringify(parsed.kegiatan)).then(function(cs){
@@ -2867,6 +3137,7 @@ function bindActions(root){
         case "hapus-kegiatan": {
           var kh=state.kegiatan.filter(function(x){return x.id===id;})[0];
           if(kh) confirmSheet("🗑️ Hapus kegiatan?","“"+esc(kh.judul)+"” beserta rencana, aktivitas, foto, dan evaluasinya akan dihapus dari perangkat ini.","Ya, Hapus",function(){
+            catatTombstone("kegiatan","",kh.id,kh.judul);
             hapusFotoKegiatanIDB(activeDataUser,kh);
             state.kegiatan=state.kegiatan.filter(function(x){return x.id!==id;});
             if(state.activeId===id) state.activeId=state.kegiatan.length?state.kegiatan[0].id:null;
@@ -2888,6 +3159,7 @@ function bindActions(root){
         case "hapus-rencana":
           if(k) confirmSheet("🗑️ Hapus rencana?","Rencana harian ini akan dihapus. Aktivitas yang terkait tetap ada, tautan rencananya dilepas.","Ya, Hapus",function(){
             var lama=k.rencana.filter(function(x){return x.id===id;})[0];
+            catatTombstone("rencana",k.id,id,lama?lama.rencana:"");
             k.rencana=k.rencana.filter(function(x){return x.id!==id;});
             k.aktivitas.forEach(function(a){
               if(a.rencanaId===id){
@@ -2902,6 +3174,8 @@ function bindActions(root){
         case "edit-realisasi-harian": if(k) formRealisasiHarian(k,k.realisasiHarian.filter(function(x){return x.id===id;})[0]); break;
         case "hapus-realisasi-harian":
           if(k) confirmSheet("🗑️ Hapus realisasi harian?","Topik realisasi dan target capaian tanggal ini akan dihapus.","Ya, Hapus",function(){
+            var rhHapus=k.realisasiHarian.filter(function(x){return x.id===id;})[0];
+            catatTombstone("realisasiHarian",k.id,id,rhHapus?rhHapus.topik:"");
             k.realisasiHarian=k.realisasiHarian.filter(function(x){return x.id!==id;});
             addLog("Data","Realisasi harian dihapus","Pada kegiatan \""+k.judul+"\".",{kegiatan:k.judul});
             save("🗑️ Realisasi harian dihapus."); render();
@@ -2910,6 +3184,8 @@ function bindActions(root){
         case "edit-aktivitas": if(k) formAktivitas(k,k.aktivitas.filter(function(x){return x.id===id;})[0]); break;
         case "hapus-aktivitas":
           if(k) confirmSheet("🗑️ Hapus aktivitas?","Aktivitas beserta fotonya akan dihapus.","Ya, Hapus",function(){
+            var aktHapus=k.aktivitas.filter(function(x){return x.id===id;})[0];
+            catatTombstone("aktivitas",k.id,id,aktHapus?aktHapus.judul:"");
             hapusFotoIDB(activeDataUser,k.id,id);
             k.aktivitas=k.aktivitas.filter(function(x){return x.id!==id;}); addLog("Data","Aktivitas dihapus","Pada kegiatan \""+k.judul+"\".",{kegiatan:k.judul});
             save("🗑️ Aktivitas dihapus."); render();
@@ -2918,6 +3194,8 @@ function bindActions(root){
         case "edit-evaluasi": if(k) formEvaluasi(k,k.evaluasi.filter(function(x){return x.id===id;})[0]); break;
         case "hapus-evaluasi":
           if(k) confirmSheet("🗑️ Hapus evaluasi?","Evaluasi harian ini akan dihapus.","Ya, Hapus",function(){
+            var evHapus=k.evaluasi.filter(function(x){return x.id===id;})[0];
+            catatTombstone("evaluasi",k.id,id,evHapus?evHapus.tanggal+" "+evHapus.status:"");
             k.evaluasi=k.evaluasi.filter(function(x){return x.id!==id;}); addLog("Data","Evaluasi harian dihapus","Pada kegiatan \""+k.judul+"\".",{kegiatan:k.judul});
             save("🗑️ Evaluasi dihapus."); render();
           }); break;
@@ -2972,7 +3250,8 @@ function bindActions(root){
             "Seluruh kegiatan, rencana, aktivitas, foto, evaluasi, checklist, dan snapshot <b>milik akun aktif @"+esc(activeDataUser)+" saja</b> akan dikosongkan menjadi nol. Data akun lain, akun login, sesi, dan log aktivitas tidak ikut terhapus. Tindakan ini tidak bisa dibatalkan — unduh backup dulu bila perlu.",
             "Ya, Reset Kosong",function(){
               if(!requireAdmin("mereset data")) return;
-              state={version:APP_VERSION,kegiatan:[],activeId:null,checklist:{},lastUpdateCheck:state.lastUpdateCheck||""};
+              state={version:APP_VERSION,kegiatan:[],activeId:null,checklist:{},lastUpdateCheck:state.lastUpdateCheck||"",tombstones:[]};
+              catatBaseline(state);
               try{ localStorage.removeItem(snapKeyFor(activeDataUser)); }catch(e){}
               hapusSemuaFotoUser(activeDataUser);
               addLog("Sistem","Reset kosong","Data pribadi dan snapshot akun @"+activeDataUser+" dikosongkan admin. Data akun lain, akun, sesi, dan log tetap ada.",{kegiatan:""});
