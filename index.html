@@ -226,7 +226,7 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
       <h1>Daily Report</h1>
       <div class="sub">Laporan kegiatan harian agronomis</div>
     </div>
-    <span class="ver-badge" id="verBadge">v1.3.9</span>
+    <span class="ver-badge" id="verBadge">v1.4.0</span>
     <div class="top-actions">
       <span class="autosave"><span class="dot"></span><span id="autosaveTxt">Autosave aktif</span></span>
       <span id="userBar" style="display:contents"></span>
@@ -250,73 +250,34 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 "use strict";
-/* ================= Daily Report v1.3.9 =================
+/* ================= Daily Report v1.4.0 =================
+   v1.4.0: ID kegiatan otomatis berurutan per akun (DR-0001,
+   DR-0002, ...; penghitung persisten, nomor terhapus tidak
+   dipakai ulang, kegiatan lama diberi nomor urut paling lama
+   dibuat). Konsep ID manual lama dan impor perencanaan lama
+   dicabut; backup/JSON hasil lama tetap bisa dipulihkan.
+   Output baru Laporan Excel .xlsx (OOXML Office 2021, 5 sheet:
+   Laporan, Rencana Harian, Realisasi, Evaluasi Harian dengan
+   foto dokumentasi tertanam di kolom Tindak Lanjut /
+   Dokumentasi, Rekap).
    v1.3.9: kolom terakhir tabel Evaluasi Harian di output
    laporan menjadi "Tindak Lanjut / Dokumentasi": tindak lanjut
    hari itu plus foto aktivitas tanggal yang sama dengan
-   keterangan gambar (kolom baru Keterangan foto di form
-   aktivitas; kosong memakai Hasil). Lampiran foto besar setelah
-   tanda tangan dihapus agar tidak dobel; foto tanggal tanpa
-   evaluasi tampil di sub-bagian dokumentasi tersendiri.
-   v1.3.8: ekspor Word kini .docx asli (OOXML Office 2021,
-   generator JS tanpa CDN baru, JSZip existing, foto tertanam
-   di lampiran); paket ZIP ikut membawa laporan.docx di samping
-   laporan.html/JSON/foto. Isi, kop Desain A, tabel, nama file,
-   dan alur tetap; PDF/JSON/ZIP tidak berubah format. Sistem
-   ini tidak punya ekspor Excel (Excel hanya impor JSON
-   perencanaan), jadi tidak ada .xls yang diubah.
-   v1.3.7: Terima Update gabung — pulihkan backup/JSON hasil kini
-   pratinjau dulu: entitas baru ditambahkan, yang sama tapi beda
-   isi diambil yang terakhir diubah (updatedAt per entitas), yang
-   cuma ada di perangkat tetap, yang sudah dihapus di file ikut
-   terhapus (tombstone penanda hapus ikut backup). Tombol utama
-   Gabungkan Data, pilihan Timpa Semua (cara lama), Batal.
-   Backup lama tanpa updatedAt/tombstone tetap diterima: isinya
-   tidak menimpa diam-diam, versi perangkat dipertahankan dan
-   ditandai di pratinjau. Gabung hanya ke akun aktif.
-   v1.3.6:
-   v1.3.6: gudang berkas — foto aktivitas dipindah dari localStorage
-   ke IndexedDB lokal (db daily-report-lampiran, kunci per
-   username|kegiatan|aktivitas) agar kuota localStorage tidak cepat
-   penuh. Foto tetap dikompres persis seperti sebelumnya (maks sisi
-   1000px, JPEG 0,78); tidak ada lampiran dokumen di sistem ini.
-   Migrasi otomatis saat login/muat per akun; backup/JSON hasil/ZIP/
-   PDF/Word/PPT tetap membawa foto; snapshot lokal tanpa isi foto
-   (foto tetap di gudang berkas, dimuat lagi saat pulihkan).
-   v1.3.4 (badge v1.3.5):
-   v1.3.4: Log Aktivitas HANYA bisa dilihat admin utama (username
-   admin) — menu/tombolnya tidak tampil untuk anggota edit maupun
-   lihat saja, dan halaman log ditolak untuk bukan admin.
-   Pencatatan log tetap jalan untuk semua akun; data pribadi per
-   akun tidak berubah. (Menggantikan v1.3.3 yang menampilkan log
-   milik sendiri ke anggota.)
-   v1.3.1: login campuran, data PRIBADI per akun. Admin memakai kunci
-   data lama apa adanya; anggota lain kunci berimbuhan username dan
-   mulai kosong (snapshot juga per akun). Hak akses akses:'edit'|
-   'lihat' (anggota baru default edit, admin utama selalu penuh).
-   Kelola Pengguna, hapus data, dan reset hanya admin utama; akun
-   lihat saja hanya bisa melihat/mencari/filter/ekspor/laporan.
-   v1.3.1: tombol "📊 Minta PPT ke Nagisa" di Ekspor — membuat satu
-   paket JSON laporan kegiatan aktif saja (persiapan, realisasi,
-   evaluasi, rekap, target/capaian, PIC, foto) untuk dikirim ke
-   Nagisa; tanpa server/URL baru, data & login tidak berubah.
-   v1.3.0: login lokal + Info Login + Log Aktivitas seperti AgroCore
-   (sesi, profil/Keluar, Kelola Pengguna khusus admin, log login
-   gagal tanpa password + aktivitas data/impor/ekspor/backup/reset,
-   filter/cari/ekspor/hapus log). Akun, sesi, dan log tersimpan
-   terpisah: reset & backup tidak menyentuhnya. Data tetap real kosong.
-   v1.2.2: real kosong — migrasi sekali jalan bertanda khusus
-   (LS_WIPE) menghapus data & snapshot lokal lama (fiktif maupun
-   yang sudah ada), lalu mulai dari nol. Data baru yang diisi
-   sesudah migrasi tersimpan normal dan tidak dihapus lagi.
-   v1.2.1: data awal kosong (tanpa data contoh fiktif).
-   v1.2.0: fitur Daily Report 1.0 (Drive) yang kurang — impor JSON
-   perencanaan Excel + pratinjau, rencana terkait/tuntas, target capaian,
-   PIC aktual, selesai hari berikutnya, ekspor JSON hasil yang bisa
-   dipulihkan. Output laporan tetap Desain A Formal Kop Hijau (v1.1.0).
-   Sistem mandiri, login lokal di perangkat. Data tersimpan lokal
-   (localStorage). Pertama dibuka kosong, siap tambah kegiatan. */
-var APP_VERSION = "1.3.9";
+   keterangan gambar (kolom Keterangan foto di form aktivitas;
+   kosong memakai Hasil). Lampiran foto besar setelah tanda
+   tangan dihapus agar tidak dobel; foto tanggal tanpa evaluasi
+   tampil di sub-bagian dokumentasi tersendiri.
+   v1.3.8: ekspor Word .docx asli (OOXML Office 2021).
+   v1.3.7: Terima Update gabung (updatedAt + tombstone,
+   pratinjau, Gabungkan/Timpa Semua/Batal).
+   v1.3.6: gudang berkas foto IndexedDB per akun.
+   v1.3.1: login campuran, data pribadi per akun, hak
+   edit/lihat, Log Aktivitas hanya admin utama.
+   v1.2.2: real kosong, mulai dari nol.
+   Sistem mandiri, login lokal di perangkat. Data tersimpan
+   lokal (localStorage + IndexedDB foto). Pertama dibuka
+   kosong, siap tambah kegiatan. */
+var APP_VERSION = "1.4.0";
 var LS_KEY = "daily-report-v1";
 var LS_SNAP = "daily-report-snapshots-v1";
 var LS_WIPE = "daily-report-wipe-v122";
@@ -336,7 +297,7 @@ var CHECKLIST_DEF = [
   ["word","Export Word","Unduh laporan Word (.docx) dan buka hasilnya di Word 2021."],
   ["zip","Export ZIP foto","Unduh paket ZIP berisi laporan, JSON, dan foto."],
   ["backup","Backup & restore","Buat backup, lalu pulihkan dari file/snapshot dengan preview."],
-  ["impor","Impor JSON perencanaan Excel","Impor file JSON rencana dari Excel di Persiapan, periksa pratinjau, lalu Terapkan impor."],
+  ["excel","Export Excel","Unduh laporan Excel (.xlsx) di Ekspor dan buka hasilnya di Excel 2021; cek 5 sheet dan foto dokumentasi di sheet Evaluasi Harian."],
   ["hasil-json","Ekspor & pulihkan JSON hasil","Unduh JSON hasil kegiatan di Ekspor, lalu pulihkan kembali dari file itu."],
   ["pwa","Install PWA / layar utama","Tambahkan ke layar utama dari menu browser."],
   ["offline","Mode offline","Matikan internet, aplikasi dan data tetap bisa dibuka."],
@@ -374,6 +335,39 @@ function fmtDurasi(m){
   return (j?j+" jam ":"")+(s?s+" mnt":"").trim() || "0 mnt";
 }
 function slugify(s){ return String(s||"daily-report").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,60)||"daily-report"; }
+/* ---------- ID kegiatan otomatis berurutan ----------
+   Nomor urut per akun disimpan di state.nomorBerikutnya
+   (penghitung berikutnya yang akan diberikan). Nomor yang
+   sudah diberikan tidak pernah dipakai ulang: menghapus
+   kegiatan atau reset total tidak memundurkan penghitung. */
+function formatNomorDR(n){
+  n=Math.max(1,Math.floor(Number(n)||1));
+  return "DR-"+String(n).padStart(4,"0");
+}
+function idKegiatan(k){
+  return formatNomorDR(k&&k.nomor>0?k.nomor:1);
+}
+function nomorBerikutnyaDari(s){
+  var maks=0;
+  ((s&&s.kegiatan)||[]).forEach(function(k){
+    if(k&&Number(k.nomor)>maks) maks=Math.floor(Number(k.nomor));
+  });
+  var c=Math.floor(Number(s&&s.nomorBerikutnya)||0);
+  return Math.max(c,maks+1,1);
+}
+function alokasiNomorKegiatan(){
+  var n=nomorBerikutnyaDari(state);
+  state.nomorBerikutnya=n+1;
+  return n;
+}
+function slugJudulFile(s){
+  var kata=String(s||"Kegiatan").replace(/[^A-Za-z0-9]+/g," ").trim().split(/\s+/)
+    .filter(Boolean).map(function(w){ return w.charAt(0).toUpperCase()+w.slice(1); });
+  return (kata.join("-").slice(0,60).replace(/-+$/,"")||"Kegiatan");
+}
+function namaFileLaporan(k,ext){
+  return "Daily_Report_"+idKegiatan(k)+"_"+slugJudulFile(k&&k.judul)+"."+ext;
+}
 
 
 /* ---------- kompatibilitas data lama & format Daily Report 1.0 ---------- */
@@ -400,7 +394,8 @@ function normalizeKegiatan(k){
   if(!k||typeof k!=="object"||Array.isArray(k)) return null;
   k.id=safeId(k.id);
   k.judul=str(k.judul).trim()||"Kegiatan tanpa judul";
-  k.excelId=str(k.excelId).trim();
+  delete k.excelId; /* ID manual lama diabaikan */
+  k.nomor=(Number(k.nomor)>0&&isFinite(Number(k.nomor)))?Math.floor(Number(k.nomor)):0;
   if(!validISODate(k.tglMulai)) k.tglMulai=todayISO();
   if(!validISODate(k.tglSelesai)||k.tglSelesai<k.tglMulai) k.tglSelesai=k.tglMulai;
   ["wilayah","perusahaan","divisi","pj","tim","jenis","tujuan","mulaiAt","selesaiAt"].forEach(function(f){ k[f]=str(k[f]); });
@@ -412,7 +407,7 @@ function normalizeKegiatan(k){
     var idBaru=safeId(r.id,seenRencana);
     if(str(r.id)&&!petaRencana[str(r.id)]) petaRencana[str(r.id)]=idBaru;
     return {id:idBaru,tanggal:validISODate(r.tanggal)?r.tanggal:k.tglMulai,
-      rencana:str(r.rencana),target:str(r.target),pic:str(r.pic),lokasi:str(r.lokasi),excelId:str(r.excelId),
+      rencana:str(r.rencana),target:str(r.target),pic:str(r.pic),lokasi:str(r.lokasi),
       updatedAt:validWaktu(r.updatedAt)?r.updatedAt:""};
   });
   var seenAktivitas={};
@@ -454,7 +449,20 @@ function normalizeState(s){
   s.kegiatan=(Array.isArray(s.kegiatan)?s.kegiatan:[]).map(normalizeKegiatan).filter(Boolean);
   var seenKegiatan={};
   s.kegiatan.forEach(function(k){ k.id=safeId(k.id,seenKegiatan); });
+  /* Penomoran ID otomatis: kegiatan lama tanpa nomor diberi
+     nomor berurutan dari yang paling lama dibuat (kegiatan baru
+     selalu ditambah di depan array, jadi urutan lama = array
+     terbalik). Nomor yang sudah ada dipertahankan; nomor dobel
+     pada file yang dipulihkan diberi nomor baru berikutnya.
+     Penghitung tidak pernah mundur di bawah nomor terbesar. */
+  var penghitung=nomorBerikutnyaDari(s), nomorTerpakai={};
+  s.kegiatan.slice().reverse().forEach(function(k){
+    if(k.nomor>0&&!nomorTerpakai[k.nomor]) nomorTerpakai[k.nomor]=1;
+    else { k.nomor=penghitung++; nomorTerpakai[k.nomor]=1; }
+  });
+  s.nomorBerikutnya=Math.max(penghitung,nomorBerikutnyaDari(s));
   if(!s.checklist||typeof s.checklist!=="object"||Array.isArray(s.checklist)) s.checklist={};
+  delete s.checklist.impor; /* item checklist konsep lama */
   s.tombstones=(Array.isArray(s.tombstones)?s.tombstones:[]).filter(function(t){
     return t&&["kegiatan","rencana","aktivitas","evaluasi","realisasiHarian"].indexOf(t.jenis)>=0&&
       /^[A-Za-z0-9_-]{1,80}$/.test(str(t.id))&&validWaktu(t.deletedAt);
@@ -466,17 +474,17 @@ function normalizeState(s){
   delete s.seeded;
   return s;
 }
-/* Paket schema "rundown-offline/1" (Daily Report 1.0 / ekspor Excel) -> kegiatan */
+/* Paket schema "rundown-offline/1" (hasil Daily Report 1.0) -> kegiatan */
 function convertOldPackage(p){
   var ev=p.event||{};
-  var keg={id:str(ev.id)||uid(),excelId:str(ev.excelId),judul:str(ev.name),
+  var keg={id:str(ev.id)||uid(),judul:str(ev.name),
     tglMulai:ev.from,tglSelesai:ev.to,wilayah:str(ev.region),perusahaan:str(ev.company),
     divisi:str(ev.division),pj:str(ev.pic),tim:str(ev.team),jenis:str(ev.kind),
     tujuan:str(ev.purpose),status:(p.activities&&p.activities.length)?"Berlangsung":"Persiapan",
     mulaiAt:"",selesaiAt:"",
     rencana:(p.plans||[]).map(function(r){
       return {id:str(r.id)||uid(),tanggal:r.date,rencana:str(r.name),target:"",pic:"",
-        lokasi:str(r.location),excelId:str(r.excelId)};
+        lokasi:str(r.location)};
     }),
     aktivitas:(p.activities||[]).map(function(a){
       var kesimpulan=[],saran=[];
@@ -517,37 +525,9 @@ function oldPackageHasResults(p){
     (Array.isArray(p.dailyActuals)&&p.dailyActuals.length>0)||
     (Array.isArray(p.evaluations)&&p.evaluations.length>0);
 }
-/* Baca JSON perencanaan Excel -> kegiatan tervalidasi (belum diterapkan) */
-function parsePlanningJSON(p){
-  var keg=null;
-  if(p&&(p.schema==="rundown-offline/1"||(p.event&&Array.isArray(p.plans)))){
-    if(oldPackageHasResults(p))
-      throw new Error("Paket ini berisi hasil kegiatan. Gunakan Pulihkan JSON di menu Ekspor/Lainnya.");
-    keg=convertOldPackage(p);
-  }else if(p&&p.kegiatan&&!Array.isArray(p.kegiatan)){
-    if((p.kegiatan.aktivitas||[]).length||(p.kegiatan.evaluasi||[]).length)
-      throw new Error("File ini berisi hasil kegiatan. Gunakan Pulihkan JSON di menu Ekspor/Lainnya.");
-    keg=normalizeKegiatan(JSON.parse(JSON.stringify(p.kegiatan)));
-  }else if(p&&Array.isArray(p.kegiatan)){
-    throw new Error("File ini backup seluruh data. Gunakan Pulihkan JSON di menu Ekspor/Lainnya.");
-  }else{
-    throw new Error("Format JSON tidak dikenal. Pilih file JSON perencanaan dari Excel (Daily Report 1.0).");
-  }
-  if(!keg||!keg.judul||keg.judul==="Kegiatan tanpa judul")
-    throw new Error("Nama kegiatan pada file kosong.");
-  if(!keg.rencana.length)
-    throw new Error("File perencanaan tidak memuat satu pun rencana harian.");
-  var buruk=keg.rencana.filter(function(r){
-    return !r.rencana.trim()||r.tanggal<keg.tglMulai||r.tanggal>keg.tglSelesai;
-  });
-  if(buruk.length)
-    throw new Error("Ada "+buruk.length+" rencana kosong / di luar periode kegiatan. Periksa file Excel lalu ekspor ulang.");
-  return keg;
-}
-
 /* ---------- data awal: kosong ---------- */
 function stateKosong(){
-  return { version:APP_VERSION, kegiatan:[], activeId:null, checklist:{}, lastUpdateCheck:"", tombstones:[] };
+  return { version:APP_VERSION, kegiatan:[], activeId:null, checklist:{}, lastUpdateCheck:"", tombstones:[], nomorBerikutnya:1 };
 }
 
 /* ---------- data pribadi per akun ----------
@@ -782,7 +762,7 @@ function labelEntitas(jenis,e){
 function tandaSatu(jenis,e){
   var salin={};
   Object.keys(e).forEach(function(f){
-    if(f==="updatedAt"||f==="foto") return;
+    if(f==="updatedAt"||f==="foto"||f==="nomor") return;
     if(SUB_JENIS.indexOf(f)>=0) return;
     salin[f]=e[f];
   });
@@ -839,6 +819,8 @@ function fmtJamUbah(iso){
 function hitungGabung(lokal,masuk){
   var hasil=JSON.parse(JSON.stringify(lokal));
   if(!Array.isArray(hasil.tombstones)) hasil.tombstones=[];
+  var nomorLokal={}, idLokal={};
+  (lokal.kegiatan||[]).forEach(function(k){ nomorLokal[k.id]=k.nomor; idLokal[k.id]=1; });
   var baru=[],diperbarui=[],dihapus=[],dipertahankan=[],tetap=0,fotoHapus=[];
   function tombstoneDi(daftar,jenis,kegiatanId,id){
     return (daftar||[]).filter(function(t){
@@ -888,7 +870,7 @@ function hitungGabung(lokal,masuk){
     }
     banding("kegiatan","",kH,kM,function(){
       Object.keys(kM).forEach(function(f){
-        if(SUB_JENIS.indexOf(f)<0) kH[f]=kM[f];
+        if(SUB_JENIS.indexOf(f)<0&&f!=="nomor") kH[f]=kM[f];
       });
     });
     SUB_JENIS.forEach(function(jenis){
@@ -978,6 +960,21 @@ function hitungGabung(lokal,masuk){
   });
   if(!hasil.kegiatan.some(function(k){return k.id===hasil.activeId;}))
     hasil.activeId=hasil.kegiatan.length?hasil.kegiatan[0].id:null;
+  /* Nomor ID: kegiatan lokal tidak berubah nomornya; kegiatan
+     masuk yang nomornya bentrok diberi nomor baru berikutnya.
+     Penghitung gabungan tidak pernah mundur. */
+  hasil.nomorBerikutnya=Math.max(nomorBerikutnyaDari(lokal),
+    nomorBerikutnyaDari(masuk),nomorBerikutnyaDari(hasil));
+  var nomorDipakai={};
+  hasil.kegiatan.forEach(function(k){
+    if(idLokal[k.id]&&nomorLokal[k.id]>0){ k.nomor=nomorLokal[k.id]; nomorDipakai[k.nomor]=1; }
+  });
+  hasil.kegiatan.forEach(function(k){
+    if(idLokal[k.id]) return;
+    if(!(k.nomor>0)||nomorDipakai[k.nomor]) k.nomor=hasil.nomorBerikutnya++;
+    nomorDipakai[k.nomor]=1;
+  });
+  hasil.nomorBerikutnya=Math.max(hasil.nomorBerikutnya,nomorBerikutnyaDari(hasil));
   return {state:normalizeState(hasil),baru:baru,diperbarui:diperbarui,
     dihapus:dihapus,dipertahankan:dipertahankan,tetap:tetap,fotoHapus:fotoHapus};
 }
@@ -1204,7 +1201,7 @@ function kegiatanPicker(){
   return '<div class="card" style="padding:14px 18px"><div class="row">'+
     '<label class="f" style="margin:0;flex:1;min-width:220px"><span>Kegiatan aktif</span>'+
     '<select id="kegiatanSelect">'+state.kegiatan.map(function(x){
-      return '<option value="'+esc(x.id)+'"'+(k&&x.id===k.id?" selected":"")+'>'+esc(x.judul)+'</option>';
+      return '<option value="'+esc(x.id)+'"'+(k&&x.id===k.id?" selected":"")+'>'+esc(idKegiatan(x)+" · "+x.judul)+'</option>';
     }).join("")+'</select></label>'+
     (k?statusPill(k.status):"")+'</div></div>';
 }
@@ -1224,7 +1221,7 @@ function viewBeranda(){
     if(k.status==="Selesai") selesai++;
   });
   var k=activeKegiatan();
-  var html='<h2 class="view-title">Beranda</h2><p class="view-sub">Catat kegiatan harian dari persiapan sampai rekap: rencana, realisasi aktivitas berfoto, evaluasi ketercapaian, lalu ekspor laporan PDF/Word/JSON/ZIP.</p>';
+  var html='<h2 class="view-title">Beranda</h2><p class="view-sub">Catat kegiatan harian dari persiapan sampai rekap: rencana, realisasi aktivitas berfoto, evaluasi ketercapaian, lalu ekspor laporan PDF/Word/Excel/JSON/ZIP.</p>';
   html+='<div class="grid grid-4" style="margin-bottom:16px">'+
     stat(state.kegiatan.length,"Total kegiatan")+
     stat(berlangsung,"Sedang berlangsung")+
@@ -1239,7 +1236,7 @@ function viewBeranda(){
       (k.wilayah?' &nbsp;·&nbsp; 📍 '+esc(k.wilayah):"")+
       (k.perusahaan?' &nbsp;·&nbsp; 🏢 '+esc(k.perusahaan):"")+
       (k.pj?' &nbsp;·&nbsp; 👤 '+esc(k.pj):"")+
-      (k.excelId?' &nbsp;·&nbsp; 🧾 ID Excel: '+esc(k.excelId):"")+'</p>'+
+      ' &nbsp;·&nbsp; 🧾 ID Kegiatan: '+esc(idKegiatan(k))+'</p>'+
       '<p class="small" style="margin-top:10px">Rencana harian <b>'+k.rencana.length+'</b> · Aktivitas <b>'+k.aktivitas.length+'</b> · Evaluasi <b>'+k.evaluasi.length+' hari</b></p>'+
       '<div class="progress" style="margin-top:8px"><div style="width:'+pct+'%"></div></div>'+
       '<div class="big-actions">'+
@@ -1263,7 +1260,7 @@ function viewBeranda(){
       return '<div class="item keg-card'+(aktif?" active-item":"")+'" data-action="pilih-kegiatan" data-id="'+esc(x.id)+'">'+
         '<div class="row"><h4 style="flex:1;min-width:200px">'+esc(x.judul)+'</h4>'+statusPill(x.status)+(aktif?'<span class="pill pill-green">Aktif</span>':"")+'</div>'+
         '<div class="meta">📅 '+fmtTglSingkat(x.tglMulai)+' – '+fmtTglSingkat(x.tglSelesai)+
-        (x.jenis?' · '+esc(x.jenis):"")+(x.wilayah?' · 📍 '+esc(x.wilayah):"")+(x.excelId?' · 🧾 ID Excel: '+esc(x.excelId):"")+
+        ' · 🧾 '+esc(idKegiatan(x))+(x.jenis?' · '+esc(x.jenis):"")+(x.wilayah?' · 📍 '+esc(x.wilayah):"")+
         '<br>Rencana '+x.rencana.length+' · Aktivitas '+x.aktivitas.length+' · Evaluasi '+x.evaluasi.length+' hari</div>'+
         '<div class="actions">'+
           '<button class="btn btn-sm" data-action="pilih-kegiatan" data-id="'+esc(x.id)+'" type="button">Buka</button>'+
@@ -1274,31 +1271,25 @@ function viewBeranda(){
   }
   html+='</div>';
   html+='<div class="card"><h3>🧭 Alur kerja</h3><p class="small" style="line-height:1.9">'+
-    '<b>1. Persiapan</b> — impor JSON perencanaan dari Excel, atau identitas kegiatan + rencana harian &nbsp;→&nbsp; '+
+    '<b>1. Persiapan</b> — identitas kegiatan (ID otomatis berurutan) + rencana harian &nbsp;→&nbsp; '+
     '<b>2. Realisasi</b> — target capaian harian, aktivitas per jam (rencana terkait, target capaian, PIC aktual, selesai hari berikutnya), hasil, kesimpulan/saran, lokasi, foto &nbsp;→&nbsp; '+
     '<b>3. Evaluasi</b> — ketercapaian per hari &nbsp;→&nbsp; '+
     '<b>4. Rekap</b> — rencana vs realisasi &nbsp;→&nbsp; '+
-    '<b>5. Ekspor</b> — PDF / Word / JSON / ZIP foto.</p>'+
-    '<p class="small muted" style="margin-top:8px;line-height:1.7">Login lokal di perangkat ini. Data tersimpan otomatis (autosave) di perangkat ini. Mulai dari kosong: tambah kegiatan baru atau impor JSON perencanaan dari Excel di menu Persiapan.</p></div>';
+    '<b>5. Ekspor</b> — PDF / Word / Excel / JSON / ZIP foto.</p>'+
+    '<p class="small muted" style="margin-top:8px;line-height:1.7">Login lokal di perangkat ini. Data tersimpan otomatis (autosave) di perangkat ini. Mulai dari kosong: tambah kegiatan baru di Beranda, lalu isi identitas dan rencana hariannya di menu Persiapan.</p></div>';
   return html;
 }
 function stat(n,l){ return '<div class="stat"><div class="num">'+n+'</div><div class="lbl">'+l+'</div></div>'; }
 
 /* ================= PERSIAPAN ================= */
 function viewPersiapan(){
-  var html='<h2 class="view-title">Persiapan</h2><p class="view-sub">Impor perencanaan dari Excel, atau isi identitas kegiatan dan rencana harian. Menjadi kepala laporan saat diekspor.</p>';
+  var html='<h2 class="view-title">Persiapan</h2><p class="view-sub">Isi identitas kegiatan dan rencana harian. ID kegiatan dibuat otomatis berurutan oleh sistem. Menjadi kepala laporan saat diekspor.</p>';
   html+=kegiatanPicker();
-  html+='<div class="card"><h3>📥 Impor JSON Perencanaan dari Excel</h3>'+
-    '<p class="small" style="line-height:1.7">Pilih file JSON rencana dari Excel (format Daily Report 1.0). Isi file ditampilkan sebagai <b>pratinjau impor</b> terlebih dahulu; data baru masuk setelah tombol <b>Terapkan impor</b> ditekan. Kegiatan lama tidak dihapus — bila <b>ID kegiatan Excel</b> sama dengan kegiatan yang sudah ada, identitas &amp; rencananya diperbarui dan realisasinya dipertahankan.</p>'+
-    (canEdit()
-      ? '<label class="f" style="margin-top:12px"><span>Pilih berkas JSON perencanaan</span>'+
-        '<input type="file" id="planningFile" accept=".json,application/json"></label>'
-      : '<p class="small" style="margin-top:12px">🔒 Akun lihat saja tidak bisa mengimpor data.</p>')+'</div>';
   var k=activeKegiatan();
   if(!k) return html+noKegiatan();
   html+='<div class="card"><h3>📋 Identitas Kegiatan</h3><form id="formIdentitas"><div class="form-grid">'+
     fld("Judul kegiatan *",'<input type="text" name="judul" required value="'+esc(k.judul)+'" placeholder="mis. Observasi Kebun Sawit Blok A">',"full")+
-    fld("ID kegiatan Excel (opsional)",'<input type="text" name="excelId" value="'+esc(k.excelId)+'" placeholder="ID dari Excel, kosongkan untuk kegiatan manual">',"full")+
+    fld("ID Kegiatan (otomatis)",'<input type="text" value="'+esc(idKegiatan(k))+'" disabled>',"full")+
     fld("Tanggal mulai *",'<input type="date" name="tglMulai" required value="'+esc(k.tglMulai)+'">')+
     fld("Tanggal selesai *",'<input type="date" name="tglSelesai" required value="'+esc(k.tglSelesai)+'">')+
     fld("Wilayah",'<input type="text" name="wilayah" value="'+esc(k.wilayah)+'" placeholder="mis. Sumatera Barat">')+
@@ -1528,17 +1519,18 @@ function viewRekap(){
 
 /* ================= EKSPOR ================= */
 function viewEkspor(){
-  var html='<h2 class="view-title">Ekspor</h2><p class="view-sub">Hasilkan laporan kegiatan aktif untuk dibagikan atau diarsipkan: PDF, Word, JSON hasil kegiatan, paket ZIP berisi foto, atau minta PPT ke Nagisa.</p>';
+  var html='<h2 class="view-title">Ekspor</h2><p class="view-sub">Hasilkan laporan kegiatan aktif untuk dibagikan atau diarsipkan: PDF, Word, Excel, JSON hasil kegiatan, paket ZIP berisi foto, atau minta PPT ke Nagisa.</p>';
   html+=kegiatanPicker();
   var k=activeKegiatan();
   if(!k) return html+noKegiatan();
   var jmlFoto=k.aktivitas.filter(function(a){return a.foto||a.fotoAda;}).length;
-  html+='<div class="card"><h3>📤 Ekspor — '+esc(k.judul)+'</h3>'+
+  html+='<div class="card"><h3>📤 Ekspor — '+esc(idKegiatan(k)+" · "+k.judul)+'</h3>'+
     '<p class="small muted" style="margin-bottom:14px">'+k.rencana.length+' rencana · '+k.aktivitas.length+' aktivitas · '+jmlFoto+' foto · '+k.evaluasi.length+' evaluasi harian</p>'+
     '<div class="export-grid">'+
       exportCard("📄","Laporan PDF","Laporan resmi A4 format Formal Kop Hijau: kop hijau aksen emas, angka kunci, tabel rencana/realisasi/evaluasi dengan dokumentasi foto berketerangan gambar di kolom Tindak Lanjut / Dokumentasi, kesimpulan, dan tanda tangan.",'<button class="btn btn-primary btn-block" data-action="export-pdf" type="button">Unduh PDF</button>')+
       exportCard("📝","Laporan Word","Dokumen .docx (Office 2021) format Formal Kop Hijau yang sama, bisa diedit lagi di Microsoft Word / LibreOffice.",'<button class="btn btn-primary btn-block" data-action="export-word" type="button">Unduh Word</button>')+
-      exportCard("🧾","JSON Hasil Kegiatan / Backup","Data terstruktur satu kegiatan (identitas + ID Excel, rencana, realisasi & target capaian harian, aktivitas, evaluasi, rekap) dilengkapi checksum. File ini bisa dipulihkan kembali lewat Pulihkan JSON di bawah / menu Lainnya.",'<button class="btn btn-primary btn-block" data-action="export-json" type="button">Unduh JSON Hasil Kegiatan</button>')+
+      exportCard("📗","Laporan Excel","Workbook .xlsx (Office 2021) 5 sheet: Laporan, Rencana Harian, Realisasi, Evaluasi Harian dengan foto dokumentasi tertanam di kolom Tindak Lanjut / Dokumentasi, dan Rekap. Tabel bisa difilter dan diedit di Excel.",'<button class="btn btn-primary btn-block" data-action="export-excel" type="button">Unduh Excel</button>')+
+      exportCard("🧾","JSON Hasil Kegiatan / Backup","Data terstruktur satu kegiatan (identitas + ID Kegiatan, rencana, realisasi & target capaian harian, aktivitas, evaluasi, rekap) dilengkapi checksum. File ini bisa dipulihkan kembali lewat Pulihkan JSON di bawah / menu Lainnya.",'<button class="btn btn-primary btn-block" data-action="export-json" type="button">Unduh JSON Hasil Kegiatan</button>')+
       exportCard("🗜️","ZIP Laporan + Foto","Paket berisi laporan Word (.docx), laporan HTML, data JSON, dan semua foto aktivitas dalam folder foto/.",'<button class="btn btn-primary btn-block" data-action="export-zip" type="button">Unduh ZIP</button>')+
       exportCard("📊","Minta PPT ke Nagisa","Buat satu paket JSON berisi laporan kegiatan aktif ini saja (persiapan, realisasi, evaluasi, rekap, target/capaian, PIC, dan foto), lalu kirim file-nya ke Nagisa untuk dibuatkan PPT di Google Slides.",'<button class="btn btn-primary btn-block" data-action="minta-ppt" type="button">📊 Minta PPT ke Nagisa</button>')+
     '</div>'+
@@ -1624,7 +1616,7 @@ var LEAF_SVG = '<svg width="40" height="40" viewBox="0 0 48 48" fill="none" aria
   + '<path d="M24 14c6-6 13-8 20-6-2 7-7 12-14 13" fill="currentColor" opacity=".6"/>'
   + '<path d="M24 24c-6-4-12-5-18-3 2 6 7 10 13 11" fill="currentColor" opacity=".6"/>'
   + '<path d="M24 24c6-4 12-5 18-3-2 6-7 10-13 11" fill="currentColor" opacity=".85"/></svg>';
-function docNo(k){ return "DR-"+String(k.tglMulai||todayISO()).replace(/-/g,""); }
+function docNo(k){ return idKegiatan(k); }
 function isContoh(k){ return /contoh/i.test(k.judul||"")||/contoh|fiktif/i.test(k.perusahaan||""); }
 function statusPillRpt(s){
   var cls = s==="Tercapai"?"ok":(s==="Sebagian"?"warn":"attn");
@@ -1710,7 +1702,7 @@ function reportHTML(k,standalone){
     ["Tim pelaksana",k.tim||"—"],
     ["Status",k.status+(k.mulaiAt?" · mulai "+k.mulaiAt:"")+(k.selesaiAt?" · selesai "+k.selesaiAt:"")]
   ];
-  if(k.excelId) ident.push(["ID kegiatan Excel",k.excelId]);
+  ident.push(["ID Kegiatan",idKegiatan(k)]);
   h+='<table class="rpt-ident">';
   for(var i=0;i<ident.length;i+=2){
     h+='<tr><td class="dt">'+esc(ident[i][0])+'</td><td class="dd">'+esc(ident[i][1])+'</td>'
@@ -1929,7 +1921,7 @@ function buatPaketPPT(k){
     templateSlide:TEMPLATE_SLIDE_DAILY_REPORT.slice(),
     instruksi:"Buatkan PPT yang bagus dari data laporan ini mengikuti templateSlide, upload ke Google Slides, kirim link Slides + file PPTX editable.",
     data:{
-      kegiatan:{id:k.id,judul:k.judul,jenis:k.jenis,status:k.status,
+      kegiatan:{id:k.id,idKegiatan:idKegiatan(k),nomor:k.nomor,judul:k.judul,jenis:k.jenis,status:k.status,
         tglMulai:k.tglMulai,tglSelesai:k.tglSelesai,wilayah:k.wilayah,
         perusahaan:k.perusahaan,divisi:k.divisi,pj:k.pj,tim:k.tim,
         tujuan:k.tujuan,mulaiAt:k.mulaiAt,selesaiAt:k.selesaiAt},
@@ -1989,7 +1981,7 @@ function mintaPPTNagisa(){
   }
   var periodeFile=k.tglMulai+
     (k.tglSelesai&&k.tglSelesai!==k.tglMulai?"_"+k.tglSelesai:"");
-  var namaFile="MintaPPT_DailyReport_"+
+  var namaFile="MintaPPT_DailyReport_"+idKegiatan(k)+"_"+
     slugify(k.jenis||"laporan-kegiatan")+"_"+periodeFile+"_"+todayISO()+".json";
   var blob=new Blob([JSON.stringify(paket,null,2)],{type:"application/json"});
   var catat=function(cara){
@@ -2204,7 +2196,7 @@ function buatDocxParts(k){
     ["Penanggung jawab",k.pj||"—"],["Tim pelaksana",k.tim||"—"],
     ["Status",k.status+(k.mulaiAt?" · mulai "+k.mulaiAt:"")+(k.selesaiAt?" · selesai "+k.selesaiAt:"")]
   ];
-  if(k.excelId) ident.push(["ID kegiatan Excel",k.excelId]);
+  ident.push(["ID Kegiatan",idKegiatan(k)]);
   var identRows=[];
   for(var i=0;i<ident.length;i+=2){
     var sel=function(x,dt){
@@ -2455,7 +2447,7 @@ function exportWord(){
     return;
   }
   buatDocxBlob(k).then(function(blob){
-    downloadBlob(blob,"daily-report-"+slugify(k.judul)+".docx");
+    downloadBlob(blob,namaFileLaporan(k,"docx"));
     addLog("Ekspor","Laporan Word diunduh","Kegiatan \""+k.judul+"\" diekspor ke Word (.docx) Desain A.",{kegiatan:k.judul});
     toast("📝 Laporan Word (.docx) diunduh.");
   }).catch(function(){ toast("⚠️ Gagal membuat file Word (.docx)."); });
@@ -2471,7 +2463,7 @@ function exportJSON(){
       rekap:{pctRealisasi:r.pctRealisasi,skorKetercapaian:r.skorEval,totalMenit:r.totalMenit,
         pctKelengkapan:r.pctLengkap,rencanaTuntas:r.rencanaTuntas,perKategori:r.perKategori}};
     downloadBlob(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),
-      "daily-report-"+slugify(activeDataUser)+"-"+slugify(k.judul)+".json");
+      namaFileLaporan(k,"json"));
     addLog("Ekspor","JSON hasil kegiatan diunduh","Kegiatan \""+k.judul+"\" diekspor ke JSON hasil (checksum "+cs.slice(0,12)+"…).",{kegiatan:k.judul});
     toast("🧾 JSON hasil kegiatan diunduh — bisa dipulihkan di Ekspor/Lainnya.");
   });
@@ -2590,7 +2582,7 @@ function exportPDF(){
     ["Penanggung jawab",k.pj||"—"],["Tim pelaksana",k.tim||"—"],
     ["Status",k.status+(k.mulaiAt?" · mulai "+k.mulaiAt:"")+(k.selesaiAt?" · selesai "+k.selesaiAt:"")]
   ];
-  if(k.excelId) ident.push(["ID kegiatan Excel",k.excelId]);
+  ident.push(["ID Kegiatan",idKegiatan(k)]);
   var identRows=[];
   for(var i=0;i<ident.length;i+=2) identRows.push([ident[i],ident[i+1]||["",""]]);
   if(k.tujuan) identRows.push([["Tujuan",k.tujuan],null]);
@@ -2855,7 +2847,7 @@ function exportPDF(){
     doc.text("Daily Report v"+APP_VERSION+" · No. "+docNo(k),X,290.5);
     doc.text("Halaman "+pg+" dari "+total,X+W,290.5,{align:"right"});
   }
-  doc.save("daily-report-"+slugify(k.judul)+".pdf");
+  doc.save(namaFileLaporan(k,"pdf"));
   addLog("Ekspor","Laporan PDF diunduh","Kegiatan \""+k.judul+"\" diekspor ke PDF A4 Desain A.",{kegiatan:k.judul});
   toast("📄 Laporan PDF diunduh.");
 }
@@ -2882,12 +2874,531 @@ function exportZIP(){
       fotoFolder.file(a.tanggal+"-"+String(n).padStart(2,"0")+"-"+slugify(a.judul)+"."+ext,base64,{base64:true});
     }
   });
-  zip.file("README.txt","Paket Daily Report\nKegiatan: "+k.judul+"\nIsi: laporan.docx, laporan.html, data-kegiatan.json, folder foto/ ("+n+" foto).\nDihasilkan "+fmtTgl(todayISO())+" "+nowTime()+" WIB dari Daily Report v"+APP_VERSION+".\n");
+  zip.file("README.txt","Paket Daily Report\nID Kegiatan: "+idKegiatan(k)+"\nKegiatan: "+k.judul+"\nIsi: laporan.docx, laporan.html, data-kegiatan.json, folder foto/ ("+n+" foto).\nDihasilkan "+fmtTgl(todayISO())+" "+nowTime()+" WIB dari Daily Report v"+APP_VERSION+".\n");
   janjiDocx.then(function(){ return zip.generateAsync({type:"blob"}); }).then(function(blob){
-    downloadBlob(blob,"daily-report-"+slugify(k.judul)+".zip");
+    downloadBlob(blob,namaFileLaporan(k,"zip"));
     addLog("Ekspor","ZIP laporan diunduh","Kegiatan \""+k.judul+"\" diekspor ke ZIP (laporan, JSON, "+n+" foto).",{kegiatan:k.judul});
     toast("🗜️ ZIP laporan + "+n+" foto diunduh.");
   }).catch(function(){ toast("⚠️ Gagal membuat ZIP."); });
+}
+
+/* ================= LAPORAN EXCEL (.xlsx OOXML) =================
+   Workbook Office 2021 asli dibangun manual (JSZip): 5 sheet
+   Laporan, Rencana Harian, Realisasi, Evaluasi Harian, Rekap.
+   Foto dokumentasi tertanam sebagai drawing di sheet Evaluasi
+   Harian, ter-anchor di kolom Tindak Lanjut / Dokumentasi pada
+   baris tanggalnya, dengan ruang kosong di teks sel setinggi
+   foto agar keterangan terbaca dan tidak tertimpa gambar. */
+var XLSX_GAYA={
+  normal:0, kop:1, kopKecil:2, judul:3, sub:4, seksi:5, label:6,
+  nilai:7, kpiAngka:8, kpiLabel:9, header:10, sel:11, selTengah:12,
+  tanggal:13, persen:14, angka:15, kosong:16, garisEmas:17,
+  tandaTangan:18, subBagian:19, kpiPersen:20
+};
+function xlsxStylesXml(){
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+  +'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+  +'<numFmts count="1"><numFmt numFmtId="164" formatCode="dd-mmm-yyyy"/></numFmts>'
+  +'<fonts count="9">'
+  +'<font><sz val="11"/><name val="Calibri"/></font>'
+  +'<font><b/><sz val="16"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>'
+  +'<font><sz val="10"/><color rgb="FFD9EAD3"/><name val="Calibri"/></font>'
+  +'<font><b/><sz val="15"/><color rgb="FF14532D"/><name val="Calibri"/></font>'
+  +'<font><sz val="10"/><color rgb="FF5D6B58"/><name val="Calibri"/></font>'
+  +'<font><b/><sz val="12"/><color rgb="FF14532D"/><name val="Calibri"/></font>'
+  +'<font><b/><sz val="11"/><color rgb="FF14532D"/><name val="Calibri"/></font>'
+  +'<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>'
+  +'<font><b/><sz val="16"/><color rgb="FF14532D"/><name val="Calibri"/></font>'
+  +'</fonts>'
+  +'<fills count="5">'
+  +'<fill><patternFill patternType="none"/></fill>'
+  +'<fill><patternFill patternType="gray125"/></fill>'
+  +'<fill><patternFill patternType="solid"><fgColor rgb="FF14532D"/><bgColor rgb="FF14532D"/></patternFill></fill>'
+  +'<fill><patternFill patternType="solid"><fgColor rgb="FFF6F9F2"/><bgColor rgb="FFF6F9F2"/></patternFill></fill>'
+  +'<fill><patternFill patternType="solid"><fgColor rgb="FFC19A3D"/><bgColor rgb="FFC19A3D"/></patternFill></fill>'
+  +'</fills>'
+  +'<borders count="2">'
+  +'<border><left/><right/><top/><bottom/><diagonal/></border>'
+  +'<border><left style="thin"><color rgb="FFD7DFCF"/></left><right style="thin"><color rgb="FFD7DFCF"/></right>'
+  +'<top style="thin"><color rgb="FFD7DFCF"/></top><bottom style="thin"><color rgb="FFD7DFCF"/></bottom><diagonal/></border>'
+  +'</borders>'
+  +'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+  +'<cellXfs count="21">'
+  +'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+  +'<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment vertical="center"/></xf>'
+  +'<xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment vertical="center"/></xf>'
+  +'<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="center" wrapText="1"/></xf>'
+  +'<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="center" wrapText="1"/></xf>'
+  +'<xf numFmtId="0" fontId="5" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment vertical="center"/></xf>'
+  +'<xf numFmtId="0" fontId="6" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="center" wrapText="1"/></xf>'
+  +'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment vertical="center" wrapText="1"/></xf>'
+  +'<xf numFmtId="0" fontId="8" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center"/></xf>'
+  +'<xf numFmtId="0" fontId="4" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+  +'<xf numFmtId="0" fontId="7" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+  +'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment vertical="top" wrapText="1"/></xf>'
+  +'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf>'
+  +'<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment horizontal="center" vertical="top"/></xf>'
+  +'<xf numFmtId="9" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment horizontal="center" vertical="top"/></xf>'
+  +'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment horizontal="center" vertical="top"/></xf>'
+  +'<xf numFmtId="0" fontId="4" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"><alignment vertical="top" wrapText="1"/></xf>'
+  +'<xf numFmtId="0" fontId="0" fillId="4" borderId="0" xfId="0" applyFill="1"/>'
+  +'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment horizontal="center" vertical="center"/></xf>'
+  +'<xf numFmtId="0" fontId="7" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment vertical="center"/></xf>'
+  +'<xf numFmtId="9" fontId="8" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center"/></xf>'
+  +'</cellXfs>'
+  +'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
+  +'</styleSheet>';
+}
+function xlsxKolom(n){
+  var s="";
+  n+=1;
+  while(n>0){ var m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26); }
+  return s;
+}
+function xlsxSerialTanggal(iso){
+  var p=String(iso||"").split("-");
+  if(p.length!==3) return null;
+  return Math.round((Date.UTC(+p[0],+p[1]-1,+p[2])-Date.UTC(1899,11,30))/86400000);
+}
+function xlsxSelXml(sel,ref){
+  if(sel==null) sel="";
+  if(typeof sel!=="object") sel={v:sel};
+  var gaya=(sel.s==null?XLSX_GAYA.sel:sel.s);
+  if(sel.tanggal){
+    var serial=xlsxSerialTanggal(sel.tanggal);
+    if(serial!=null) return '<c r="'+ref+'" s="'+gaya+'"><v>'+serial+'</v></c>';
+    sel={v:fmtTglSingkat(sel.tanggal),s:gaya};
+  }
+  if(typeof sel.v==="number"&&isFinite(sel.v))
+    return '<c r="'+ref+'" s="'+gaya+'"><v>'+sel.v+'</v></c>';
+  var teks=String(sel.v==null?"":sel.v);
+  return '<c r="'+ref+'" s="'+gaya+'" t="inlineStr"><is><t xml:space="preserve">'+xesc(teks)+'</t></is></c>';
+}
+function xlsxTinggiBaris(cells,lebar,minimum){
+  var baris=1;
+  cells.forEach(function(sel,i){
+    if(sel==null) return;
+    var teks=typeof sel==="object"?String(sel.v==null?(sel.tanggal||""):sel.v):String(sel);
+    var perBaris=Math.max(6,(lebar[i]||14)-1);
+    var n=0;
+    teks.split("\n").forEach(function(bagian){
+      n+=Math.max(1,Math.ceil(bagian.length/perBaris));
+    });
+    if(n>baris) baris=n;
+  });
+  return Math.max(minimum||15,Math.min(409,baris*15+4));
+}
+function xlsxSheetXml(sheet){
+  var xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+    +'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    +'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>';
+  var maksKol=sheet.lebar.length, maksBaris=sheet.baris.length;
+  xml+='<dimension ref="A1:'+xlsxKolom(maksKol-1)+Math.max(1,maksBaris)+'"/>';
+  xml+='<sheetViews><sheetView workbookViewId="0">'
+    +(sheet.beku?'<pane ySplit="'+sheet.beku+'" topLeftCell="A'+(sheet.beku+1)+'" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A'+(sheet.beku+1)+'" sqref="A'+(sheet.beku+1)+'"/>'
+      :'<selection activeCell="A1" sqref="A1"/>')
+    +'</sheetView></sheetViews>';
+  xml+='<sheetFormatPr defaultRowHeight="15"/>';
+  xml+='<cols>'+sheet.lebar.map(function(w,i){
+    return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>';
+  }).join("")+'</cols>';
+  xml+='<sheetData>';
+  sheet.baris.forEach(function(baris,r){
+    var cells=baris.cells||baris;
+    var tinggi=baris.tinggi||xlsxTinggiBaris(cells,sheet.lebar,baris.minimum);
+    xml+='<row r="'+(r+1)+'" ht="'+tinggi+'" customHeight="1">';
+    for(var c=0;c<maksKol;c++) xml+=xlsxSelXml(cells[c],xlsxKolom(c)+(r+1));
+    xml+='</row>';
+  });
+  xml+='</sheetData>';
+  if(sheet.filter) xml+='<autoFilter ref="'+sheet.filter+'"/>';
+  if(sheet.gabung&&sheet.gabung.length)
+    xml+='<mergeCells count="'+sheet.gabung.length+'">'
+      +sheet.gabung.map(function(g){return '<mergeCell ref="'+g+'"/>';}).join("")+'</mergeCells>';
+  xml+='<printOptions horizontalCentered="1"/>';
+  xml+='<pageMargins left="0.35" right="0.35" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>';
+  xml+='<pageSetup paperSize="9" orientation="'+(sheet.landscape?"landscape":"portrait")
+    +'" fitToWidth="1" fitToHeight="0"/>';
+  xml+='<headerFooter><oddFooter><C>&amp;9&amp;I Daily Report v'+APP_VERSION+' — '+xesc(sheet.nama)
+    +' &amp;P/&amp;N</C></oddFooter></headerFooter>';
+  if(sheet.adaGambar) xml+='<drawing r:id="rId1"/>';
+  xml+='</worksheet>';
+  return xml;
+}
+/* Sel Tindak Lanjut / Dokumentasi: teks + ruang foto.
+   Mengembalikan {teks, gambar:[{f,geserPt,lebarPx,tinggiPx}], tinggiPt} */
+function xlsxSelDokumentasi(tindakLanjut,fotos,lebarKolom){
+  var perBaris=Math.max(20,lebarKolom-2);
+  function hitungBaris(teks){
+    var n=0;
+    String(teks).split("\n").forEach(function(b){
+      n+=Math.max(1,Math.ceil(b.length/perBaris));
+    });
+    return n;
+  }
+  var bagian=[], gambar=[], barisTerpakai=0;
+  function tambah(teks){
+    bagian.push(teks);
+    barisTerpakai+=hitungBaris(teks);
+  }
+  tambah("Tindak lanjut: "+(str(tindakLanjut).trim()||"—"));
+  if(!fotos.length){
+    tambah("Dokumentasi: —");
+  }else{
+    tambah("Dokumentasi:");
+    fotos.forEach(function(f){
+      var ukuran=docxUkuranGambar(f.a.foto);
+      var rasio=(ukuran.h||900)/Math.max(1,ukuran.w||1200);
+      var lebarPx=350, tinggiPx=Math.round(lebarPx*rasio);
+      if(tinggiPx>260){ tinggiPx=260; lebarPx=Math.round(tinggiPx/rasio); }
+      var tinggiPt=tinggiPx*0.75;
+      var barisRuang=Math.ceil(tinggiPt/15)+1;
+      gambar.push({f:f,geserPt:barisTerpakai*15+4,lebarPx:lebarPx,tinggiPx:tinggiPx});
+      bagian.push(new Array(barisRuang).join("\n"));
+      barisTerpakai+=barisRuang;
+      var meta=metaFoto(f.a);
+      tambah("Foto "+f.no+" — "+f.a.judul);
+      tambah("Keterangan gambar: "+keteranganGambar(f.a));
+      if(meta) tambah(meta);
+    });
+  }
+  return {teks:bagian.join("\n"),gambar:gambar,tinggiPt:barisTerpakai*15+8};
+}
+function buatXlsxParts(k){
+  var r=hitungRekap(k);
+  var org=k.perusahaan||"Tim Agronomi";
+  var tag=[k.divisi||"Perkebunan Kelapa Sawit",k.wilayah].filter(Boolean).join(" · ");
+  var G=XLSX_GAYA;
+  var media=[], gambarEvaluasi=[];
+
+  /* --- Sheet 1: Laporan --- */
+  var ident=[
+    ["ID Kegiatan",idKegiatan(k)],
+    ["No. dokumen","No. "+docNo(k)],
+    ["Tanggal kegiatan",fmtTglSingkat(k.tglMulai)+" – "+fmtTglSingkat(k.tglSelesai)],
+    ["Jenis kegiatan",k.jenis||"—"],
+    ["Wilayah",k.wilayah||"—"],
+    ["Perusahaan / kebun",k.perusahaan||"—"],
+    ["Divisi",k.divisi||"—"],
+    ["Penanggung jawab",k.pj||"—"],
+    ["Tim pelaksana",k.tim||"—"],
+    ["Status",k.status+(k.mulaiAt?" · mulai "+k.mulaiAt:"")+(k.selesaiAt?" · selesai "+k.selesaiAt:"")]
+  ];
+  var barisLaporan=[
+    {cells:[{v:org+(isContoh(k)?"  [CONTOH]":""),s:G.kop},null,null,{v:"No. "+docNo(k),s:G.kopKecil}],tinggi:30},
+    {cells:[{v:tag,s:G.kopKecil},null,null,{v:fmtTgl(todayISO()),s:G.kopKecil}],tinggi:18},
+    {cells:[{v:"",s:G.garisEmas}],tinggi:6},
+    {cells:[{v:"Daily Report · Laporan Harian",s:G.sub}],tinggi:16},
+    {cells:[{v:k.judul,s:G.judul}],tinggi:26},
+    {cells:[{v:[k.jenis,fmtTglSingkat(k.tglMulai)+" – "+fmtTglSingkat(k.tglSelesai),k.wilayah].filter(Boolean).join(" · "),s:G.sub}],tinggi:16},
+    {cells:[{v:"Identitas Kegiatan",s:G.seksi}],tinggi:22}
+  ];
+  var gabungLaporan=["A1:C1","A2:C2","A3:D3","A4:D4","A5:D5","A6:D6","A7:D7"];
+  for(var i=0;i<ident.length;i+=2){
+    var kiri=ident[i], kanan=ident[i+1];
+    barisLaporan.push({cells:[
+      {v:kiri[0],s:G.label},{v:kiri[1],s:G.nilai},
+      kanan?{v:kanan[0],s:G.label}:{v:"",s:G.label},
+      kanan?{v:kanan[1],s:G.nilai}:{v:"",s:G.nilai}]});
+  }
+  barisLaporan.push({cells:[{v:"Tujuan",s:G.label},{v:k.tujuan||"—",s:G.nilai}],tinggi:30});
+  gabungLaporan.push("B"+barisLaporan.length+":D"+barisLaporan.length);
+  barisLaporan.push({cells:[{v:"Angka Kunci",s:G.seksi}],tinggi:22});
+  gabungLaporan.push("A"+barisLaporan.length+":D"+barisLaporan.length);
+  barisLaporan.push({cells:[
+    {v:r.pctRealisasi/100,s:G.kpiAngka},{v:r.skorEval/100,s:G.kpiAngka},
+    {v:k.aktivitas.length,s:G.kpiAngka},{v:fmtDurasi(r.totalMenit),s:G.kpiAngka}],tinggi:28});
+  barisLaporan[barisLaporan.length-1].cells[0]={v:r.pctRealisasi/100,s:G.kpiPersen};
+  barisLaporan[barisLaporan.length-1].cells[1]={v:r.skorEval/100,s:G.kpiPersen};
+  barisLaporan.push({cells:[
+    {v:"Hari rencana terealisasi ("+r.hariTerealisasi+"/"+r.hariRencana+" hari)",s:G.kpiLabel},
+    {v:"Skor evaluasi ("+r.tercapai+" tercapai, "+r.sebagian+" sebagian, "+k.evaluasi.length+" evaluasi)",s:G.kpiLabel},
+    {v:"Jumlah aktivitas",s:G.kpiLabel},
+    {v:"Total waktu aktivitas",s:G.kpiLabel}],tinggi:30});
+  var kesimpulan=[];
+  k.aktivitas.slice().sort(byTgl).forEach(function(a){
+    if(a.kesimpulan) kesimpulan.push(a.judul+": "+a.kesimpulan);
+  });
+  k.evaluasi.slice().sort(byTgl).forEach(function(e){
+    if(e.tindakLanjut) kesimpulan.push("Tindak lanjut "+fmtTglSingkat(e.tanggal)+": "+e.tindakLanjut);
+  });
+  if(!kesimpulan.length) k.aktivitas.forEach(function(a){
+    if(a.saran) kesimpulan.push(a.judul+": "+a.saran);
+  });
+  barisLaporan.push({cells:[{v:"Kesimpulan & Tindak Lanjut",s:G.seksi}],tinggi:22});
+  gabungLaporan.push("A"+barisLaporan.length+":D"+barisLaporan.length);
+  if(kesimpulan.length){
+    kesimpulan.forEach(function(teks,idx){
+      barisLaporan.push({cells:[{v:(idx+1)+". "+teks,s:G.sel}],
+        tinggi:Math.max(19,Math.ceil((teks.length+4)/108)*15+6)});
+      gabungLaporan.push("A"+barisLaporan.length+":D"+barisLaporan.length);
+    });
+  }else{
+    barisLaporan.push({cells:[{v:"Belum ada kesimpulan & tindak lanjut.",s:G.kosong}]});
+    gabungLaporan.push("A"+barisLaporan.length+":D"+barisLaporan.length);
+  }
+  barisLaporan.push({cells:[{v:"",s:G.normal}],tinggi:12});
+  barisLaporan.push({cells:[{v:"Dibuat oleh,",s:G.tandaTangan},null,{v:"Mengetahui,",s:G.tandaTangan},null]});
+  gabungLaporan.push("A"+barisLaporan.length+":B"+barisLaporan.length);
+  gabungLaporan.push("C"+barisLaporan.length+":D"+barisLaporan.length);
+  barisLaporan.push({cells:[{v:"",s:G.normal}],tinggi:54});
+  barisLaporan.push({cells:[{v:"("+ (k.pj||"Penanggung jawab") +")",s:G.tandaTangan},null,
+    {v:"(…………………………)",s:G.tandaTangan},null]});
+  gabungLaporan.push("A"+barisLaporan.length+":B"+barisLaporan.length);
+  gabungLaporan.push("C"+barisLaporan.length+":D"+barisLaporan.length);
+  barisLaporan.push({cells:[{v:"Daily Report v"+APP_VERSION+" · No. "+docNo(k)+" · "+fmtTgl(todayISO()),s:G.sub}]});
+  gabungLaporan.push("A"+barisLaporan.length+":D"+barisLaporan.length);
+  var sheetLaporan={nama:"Laporan",lebar:[24,34,24,34],baris:barisLaporan,
+    gabung:gabungLaporan,landscape:false,beku:3};
+
+  function sheetTabel(nama,lebar,header,barisData,kosongTeks,landscape){
+    var baris=[{cells:header.map(function(h){return {v:h,s:G.header};}),tinggi:30}];
+    if(barisData.length) baris=baris.concat(barisData);
+    else baris.push({cells:[{v:kosongTeks,s:G.kosong}]});
+    return {nama:nama,lebar:lebar,baris:baris,landscape:landscape!==false,beku:1,
+      filter:"A1:"+xlsxKolom(header.length-1)+Math.max(2,baris.length),
+      judulBaris:1};
+  }
+
+  /* --- Sheet 2: Rencana Harian --- */
+  var rencanaUrut=k.rencana.slice().sort(byTgl);
+  var sheetRencana=sheetTabel("Rencana Harian",[16,52,30,36,24],
+    ["Tanggal","Rencana","Lokasi","Target","PIC"],
+    rencanaUrut.map(function(x){return {cells:[
+      {tanggal:x.tanggal,s:G.tanggal},{v:x.rencana||"—",s:G.sel},
+      {v:x.lokasi||"—",s:G.sel},{v:x.target||"—",s:G.sel},{v:x.pic||"—",s:G.sel}]};}),
+    "Belum ada rencana harian.");
+
+  /* --- Sheet 3: Realisasi --- */
+  var aktUrut=k.aktivitas.slice().sort(function(a,b){
+    return a.tanggal===b.tanggal
+      ? String(a.jamMulai||"").localeCompare(String(b.jamMulai||""))
+      : byTgl(a,b);
+  });
+  var sheetRealisasi=sheetTabel("Realisasi",[16,16,34,18,34,26,28,20,40,36,36],
+    ["Tanggal","Jam","Kegiatan","Kategori","Rencana terkait","Target capaian",
+     "Lokasi","PIC aktual","Hasil","Kesimpulan","Saran"],
+    aktUrut.map(function(a){
+      var jam=[a.jamMulai,a.jamSelesai].filter(Boolean).join("–")
+        +(a.selesaiHariBerikutnya?" (+1 hari)":"");
+      return {cells:[
+        {tanggal:a.tanggal,s:G.tanggal},{v:jam||"—",s:G.selTengah},
+        {v:a.judul||"—",s:G.sel},{v:a.kategori||"—",s:G.sel},
+        {v:rencanaLabel(k,a)||"—",s:G.sel},{v:a.targetCapaian||"—",s:G.sel},
+        {v:a.lokasi||"—",s:G.sel},{v:picAktualOf(a)||"—",s:G.sel},
+        {v:a.hasil||"—",s:G.sel},{v:a.kesimpulan||"—",s:G.sel},
+        {v:a.saran||"—",s:G.sel}]};
+    }),
+    "Belum ada realisasi aktivitas.");
+
+  /* --- Sheet 4: Evaluasi Harian (+ foto tertanam) --- */
+  var dok=dokumentasiEvaluasi(k);
+  var lebarEval=[16,18,42,42,62];
+  var evalUrut=k.evaluasi.slice().sort(byTgl);
+  var barisEval=[{cells:["Tanggal","Status","Catatan","Kendala","Tindak Lanjut / Dokumentasi"]
+    .map(function(h){return {v:h,s:G.header};}),tinggi:30}];
+  function barisDokumentasi(tanggal,status,catatan,kendala,tindakLanjut,fotos){
+    var sel=xlsxSelDokumentasi(tindakLanjut,fotos,lebarEval[4]);
+    var idxBaris=barisEval.length; /* 0-based untuk anchor gambar */
+    sel.gambar.forEach(function(g){
+      var ext=g.f.a.foto.indexOf("image/png")>=0?"png"
+        :(g.f.a.foto.indexOf("image/gif")>=0?"gif"
+        :(g.f.a.foto.indexOf("image/webp")>=0?"webp":"jpg"));
+      var file="image"+(media.length+1)+"."+ext;
+      media.push({file:file,base64:g.f.a.foto.split(",")[1]||""});
+      gambarEvaluasi.push({file:file,no:g.f.no,baris:idxBaris,kolom:4,
+        geserPt:g.geserPt,lebarPx:g.lebarPx,tinggiPx:g.tinggiPx});
+    });
+    return {cells:[
+      {tanggal:tanggal,s:G.tanggal},{v:status,s:G.selTengah},
+      {v:catatan||"—",s:G.sel},{v:kendala||"—",s:G.sel},
+      {v:sel.teks,s:G.sel}],tinggi:sel.tinggiPt,minimum:sel.tinggiPt};
+  }
+  evalUrut.forEach(function(e){
+    barisEval.push(barisDokumentasi(e.tanggal,e.status,e.catatan,e.kendala,
+      e.tindakLanjut,dok.perTanggal[e.tanggal]||[]));
+  });
+  var akhirFilterEval=barisEval.length;
+  if(!evalUrut.length)
+    barisEval.push({cells:[{v:"Belum ada evaluasi harian.",s:G.kosong}]});
+  if(dok.yatim.length){
+    barisEval.push({cells:[{v:"Dokumentasi kegiatan tanpa evaluasi",s:G.subBagian}],tinggi:22});
+    dok.yatim.forEach(function(f){
+      barisEval.push(barisDokumentasi(f.a.tanggal,"—",f.a.judul,"—","",[f]));
+    });
+  }
+  var gabungEval=[];
+  barisEval.forEach(function(b,idx){
+    if(b.cells[0]&&b.cells[0].s===G.subBagian) gabungEval.push("A"+(idx+1)+":E"+(idx+1));
+    if(b.cells[0]&&b.cells[0].s===G.kosong) gabungEval.push("A"+(idx+1)+":E"+(idx+1));
+  });
+  var sheetEvaluasi={nama:"Evaluasi Harian",lebar:lebarEval,baris:barisEval,
+    gabung:gabungEval,landscape:true,beku:1,judulBaris:1,
+    filter:"A1:E"+Math.max(2,akhirFilterEval),adaGambar:media.length>0};
+
+  /* --- Sheet 5: Rekap --- */
+  var barisRekap=[{cells:["Kategori","Aktivitas","Waktu","Porsi"]
+    .map(function(h){return {v:h,s:G.header};}),tinggi:30}];
+  if(r.perKategori.length){
+    r.perKategori.forEach(function(x){
+      barisRekap.push({cells:[{v:x.kategori,s:G.sel},{v:x.jumlah,s:G.angka},
+        {v:fmtDurasi(x.menit),s:G.selTengah},
+        {v:r.totalMenit?x.menit/r.totalMenit:0,s:G.persen}]});
+    });
+    barisRekap.push({cells:[{v:"Total",s:G.label},{v:k.aktivitas.length,s:G.angka},
+      {v:fmtDurasi(r.totalMenit),s:G.selTengah},{v:r.totalMenit?1:0,s:G.persen}]});
+  }else{
+    barisRekap.push({cells:[{v:"Belum ada aktivitas terealisasi.",s:G.kosong}]});
+  }
+  var gabungRekap=[];
+  if(!r.perKategori.length) gabungRekap.push("A2:D2");
+  barisRekap.push({cells:[{v:"",s:G.normal}],tinggi:12});
+  barisRekap.push({cells:[{v:"Ringkasan Rencana vs Realisasi",s:G.seksi}],tinggi:22});
+  gabungRekap.push("A"+barisRekap.length+":D"+barisRekap.length);
+  var ringkasan=[
+    ["Rencana harian",k.rencana.length+" item pada "+r.hariRencana+" hari"],
+    ["Hari rencana terealisasi",r.hariTerealisasi+"/"+r.hariRencana+" hari"],
+    ["Persen hari rencana terealisasi",{v:r.pctRealisasi/100,s:G.persen}],
+    ["Rencana tuntas",r.rencanaTuntas+"/"+k.rencana.length+" item"],
+    ["Aktivitas terealisasi",k.aktivitas.length+" aktivitas · "+fmtDurasi(r.totalMenit)],
+    ["Ketercapaian evaluasi",r.tercapai+" tercapai, "+r.sebagian+" sebagian, dari "+k.evaluasi.length+" evaluasi"],
+    ["Skor evaluasi",{v:r.skorEval/100,s:G.persen}],
+    ["Kelengkapan harian",r.hariLengkap+"/"+r.perTanggal.length+" hari lengkap (rencana + realisasi + evaluasi)"],
+    ["Persen kelengkapan",{v:r.pctLengkap/100,s:G.persen}]
+  ];
+  ringkasan.forEach(function(x){
+    var nilai=typeof x[1]==="object"?x[1]:{v:x[1],s:G.nilai};
+    barisRekap.push({cells:[{v:x[0],s:G.label},nilai],tinggi:21});
+    gabungRekap.push("B"+barisRekap.length+":D"+barisRekap.length);
+  });
+  var sheetRekap={nama:"Rekap",lebar:[38,18,22,16],baris:barisRekap,
+    gabung:gabungRekap,landscape:false,beku:1,judulBaris:1,
+    filter:"A1:D"+Math.max(2,1+(r.perKategori.length?r.perKategori.length+1:1))};
+
+  var sheets=[sheetLaporan,sheetRencana,sheetRealisasi,sheetEvaluasi,sheetRekap];
+
+  var parts={};
+  var adaWebp=media.some(function(m){return /\.webp$/.test(m.file);});
+  parts["[Content_Types].xml"]='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    +'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    +'<Default Extension="xml" ContentType="application/xml"/>'
+    +'<Default Extension="png" ContentType="image/png"/>'
+    +'<Default Extension="jpg" ContentType="image/jpeg"/>'
+    +'<Default Extension="gif" ContentType="image/gif"/>'
+    +(adaWebp?'<Default Extension="webp" ContentType="image/webp"/>':"")
+    +'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+    +sheets.map(function(sh,idx){
+      return '<Override PartName="/xl/worksheets/sheet'+(idx+1)+'.xml" '
+        +'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+    }).join("")
+    +'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+    +(media.length?'<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>':"")
+    +'<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
+    +'<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>'
+    +'</Types>';
+  parts["_rels/.rels"]='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    +'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+    +'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'
+    +'<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>'
+    +'</Relationships>';
+  var judulBarisDefs=sheets.map(function(sh,idx){
+    return sh.judulBaris
+      ?'<definedName name="_xlnm.Print_Titles" localSheetId="'+idx+'">'
+        +"'"+sh.nama+"'!$1:$"+sh.judulBaris+'</definedName>':"";
+  }).join("");
+  parts["xl/workbook.xml"]='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+    +'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    +'<workbookPr/><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="16000" windowHeight="9000"/></bookViews>'
+    +'<sheets>'+sheets.map(function(sh,idx){
+      return '<sheet name="'+xesc(sh.nama)+'" sheetId="'+(idx+1)+'" r:id="rId'+(idx+1)+'"/>';
+    }).join("")+'</sheets>'
+    +(judulBarisDefs?'<definedNames>'+judulBarisDefs+'</definedNames>':"")
+    +'<calcPr calcId="191029"/></workbook>';
+  parts["xl/_rels/workbook.xml.rels"]='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    +sheets.map(function(sh,idx){
+      return '<Relationship Id="rId'+(idx+1)+'" '
+        +'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
+        +'Target="worksheets/sheet'+(idx+1)+'.xml"/>';
+    }).join("")
+    +'<Relationship Id="rId6" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+    +'</Relationships>';
+  parts["xl/styles.xml"]=xlsxStylesXml();
+  sheets.forEach(function(sh,idx){
+    parts["xl/worksheets/sheet"+(idx+1)+".xml"]=xlsxSheetXml(sh);
+  });
+  if(media.length){
+    parts["xl/worksheets/_rels/sheet4.xml.rels"]='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      +'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>'
+      +'</Relationships>';
+    parts["xl/drawings/drawing1.xml"]='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      +'<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" '
+      +'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+      +'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+      +gambarEvaluasi.map(function(g,idx){
+        var cx=Math.round(g.lebarPx*9525), cy=Math.round(g.tinggiPx*9525);
+        var rowOff=Math.round(g.geserPt*12700);
+        return '<xdr:oneCellAnchor><xdr:from><xdr:col>'+g.kolom+'</xdr:col><xdr:colOff>57150</xdr:colOff>'
+          +'<xdr:row>'+g.baris+'</xdr:row><xdr:rowOff>'+rowOff+'</xdr:rowOff></xdr:from>'
+          +'<xdr:ext cx="'+cx+'" cy="'+cy+'"/><xdr:pic><xdr:nvPicPr>'
+          +'<xdr:cNvPr id="'+(idx+2)+'" name="Foto '+g.no+'"/><xdr:cNvPicPr>'
+          +'<a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>'
+          +'<xdr:blipFill><a:blip r:embed="rId'+(idx+1)+'"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>'
+          +'<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm>'
+          +'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>'
+          +'<xdr:clientData/></xdr:oneCellAnchor>';
+      }).join("")
+      +'</xdr:wsDr>';
+    parts["xl/drawings/_rels/drawing1.xml.rels"]='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      +media.map(function(m,idx){
+        return '<Relationship Id="rId'+(idx+1)+'" '
+          +'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
+          +'Target="../media/'+m.file+'"/>';
+      }).join("")
+      +'</Relationships>';
+  }
+  var sekarang=new Date().toISOString().replace(/\.\d+Z$/,"Z");
+  parts["docProps/core.xml"]='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+    +'xmlns:dc="http://purl.org/dc/elements/1.1/" '
+    +'xmlns:dcterms="http://purl.org/dc/terms/" '
+    +'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+    +'<dc:title>Daily Report '+xesc(idKegiatan(k))+' — '+xesc(k.judul)+'</dc:title>'
+    +'<dc:creator>Daily Report v'+APP_VERSION+'</dc:creator>'
+    +'<dcterms:created xsi:type="dcterms:W3CDTF">'+sekarang+'</dcterms:created>'
+    +'<dcterms:modified xsi:type="dcterms:W3CDTF">'+sekarang+'</dcterms:modified>'
+    +'</cp:coreProperties>';
+  parts["docProps/app.xml"]='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">'
+    +'<Application>Daily Report v'+APP_VERSION+'</Application></Properties>';
+  return {parts:parts,media:media,gambar:gambarEvaluasi};
+}
+function buatXlsxBlob(k){
+  var hasil=buatXlsxParts(k);
+  var zip=new JSZip();
+  Object.keys(hasil.parts).forEach(function(nama){ zip.file(nama,hasil.parts[nama]); });
+  hasil.media.forEach(function(m){ zip.file("xl/media/"+m.file,m.base64,{base64:true}); });
+  return zip.generateAsync({type:"blob",
+    mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    compression:"DEFLATE"});
+}
+function exportExcel(){
+  var k=activeKegiatan(); if(!k) return;
+  if(!window.JSZip){
+    toast("⚠️ Pustaka ZIP belum termuat (perlu internet sekali). Gunakan PDF/Word atau coba lagi.");
+    return;
+  }
+  buatXlsxBlob(k).then(function(blob){
+    downloadBlob(blob,namaFileLaporan(k,"xlsx"));
+    addLog("Ekspor","Laporan Excel diunduh","Kegiatan "+idKegiatan(k)+" \""+k.judul+"\" diekspor ke Excel (.xlsx) 5 sheet.",{kegiatan:k.judul});
+    toast("📗 Laporan Excel (.xlsx) diunduh.");
+  }).catch(function(){ toast("⚠️ Gagal membuat file Excel (.xlsx)."); });
 }
 
 /* ================= LOGIN / INFO LOGIN / KELOLA PENGGUNA / LOG ================= */
@@ -3230,11 +3741,11 @@ function confirmSheet(title,desc,btnLabel,onOk){
 function formKegiatan(k){
   if(!requireEdit("menambah/mengubah kegiatan")) return;
   var isNew=!k;
-  k=k||{judul:"",excelId:"",tglMulai:todayISO(),tglSelesai:todayISO(),wilayah:"",perusahaan:"",divisi:"",pj:"",tim:"",jenis:JENIS[0],tujuan:"",status:"Persiapan"};
+  k=k||{judul:"",tglMulai:todayISO(),tglSelesai:todayISO(),wilayah:"",perusahaan:"",divisi:"",pj:"",tim:"",jenis:JENIS[0],tujuan:"",status:"Persiapan"};
   openSheet(sheetHead(isNew?"＋ Tambah Kegiatan":"✏️ Edit Identitas Kegiatan","Identitas menjadi kepala laporan Daily Report.")+
   '<form id="formKegiatan"><div class="form-grid">'+
     fld("Judul kegiatan *",'<input type="text" name="judul" required value="'+esc(k.judul)+'" placeholder="mis. Observasi Kebun Sawit Blok A">',"full")+
-    fld("ID kegiatan Excel (opsional)",'<input type="text" name="excelId" value="'+esc(k.excelId||"")+'" placeholder="ID dari Excel, kosongkan untuk kegiatan manual">',"full")+
+    fld("ID Kegiatan (otomatis)",'<input type="text" value="'+esc(isNew?formatNomorDR(nomorBerikutnyaDari(state))+" (diberikan saat kegiatan dibuat)":idKegiatan(k))+'" disabled>',"full")+
     fld("Tanggal mulai *",'<input type="date" name="tglMulai" required value="'+esc(k.tglMulai)+'">')+
     fld("Tanggal selesai *",'<input type="date" name="tglSelesai" required value="'+esc(k.tglSelesai)+'">')+
     fld("Wilayah",'<input type="text" name="wilayah" value="'+esc(k.wilayah)+'">')+
@@ -3252,13 +3763,13 @@ function formKegiatan(k){
     e.preventDefault();
     if(!requireEdit("menambah/mengubah kegiatan")) return;
     var fd=new FormData(this), data={};
-    ["judul","excelId","tglMulai","tglSelesai","wilayah","perusahaan","divisi","pj","tim","jenis","status","tujuan"].forEach(function(f){data[f]=String(fd.get(f)||"").trim();});
+    ["judul","tglMulai","tglSelesai","wilayah","perusahaan","divisi","pj","tim","jenis","status","tujuan"].forEach(function(f){data[f]=String(fd.get(f)||"").trim();});
     if(data.tglSelesai<data.tglMulai){ toast("⚠️ Tanggal selesai tidak boleh sebelum tanggal mulai."); return; }
     if(isNew){
-      var nk=Object.assign({id:uid(),mulaiAt:"",selesaiAt:"",rencana:[],aktivitas:[],evaluasi:[],realisasiHarian:[]},data);
+      var nk=Object.assign({id:uid(),nomor:alokasiNomorKegiatan(),mulaiAt:"",selesaiAt:"",rencana:[],aktivitas:[],evaluasi:[],realisasiHarian:[]},data);
       state.kegiatan.unshift(nk); state.activeId=nk.id;
       addLog("Data","Kegiatan dibuat","Kegiatan \""+nk.judul+"\" dibuat ("+fmtTglSingkat(nk.tglMulai)+" – "+fmtTglSingkat(nk.tglSelesai)+").",{kegiatan:nk.judul});
-      save("✅ Kegiatan dibuat. Lanjut isi rencana harian di Persiapan.");
+      save("✅ Kegiatan "+idKegiatan(nk)+" dibuat. Lanjut isi rencana harian di Persiapan.");
       closeSheet(); go("persiapan");
     }else{
       Object.assign(k,data);
@@ -3509,76 +4020,6 @@ function previewRestore(data,checksumVal,sourceLabel){
   });
 }
 
-/* ================= IMPOR PERENCANAAN EXCEL ================= */
-function showPlanningPreview(keg,fileName){
-  if(!requireEdit("mengimpor data")) return;
-  var match=keg.excelId?state.kegiatan.filter(function(x){
-    return x.excelId&&x.excelId===keg.excelId;})[0]:null;
-  var daftar=keg.rencana.slice().sort(byTgl).map(function(r){
-    return '<li><b>'+esc(fmtTglSingkat(r.tanggal))+'</b> — '+esc(r.rencana)+
-      (r.lokasi?' <span class="muted">('+esc(r.lokasi)+')</span>':"")+'</li>';
-  }).join("");
-  openSheet(sheetHead("👁️ Pratinjau Impor JSON Perencanaan",
-    "Periksa isi file <b>"+esc(fileName)+"</b> sebelum diterapkan. Belum ada data yang berubah.")+
-    '<dl class="kv">'+
-    kv("Nama kegiatan",keg.judul)+
-    kv("ID kegiatan Excel",keg.excelId||"— (tidak ada)")+
-    kv("Periode",fmtTglSingkat(keg.tglMulai)+" – "+fmtTglSingkat(keg.tglSelesai))+
-    kv("Wilayah",keg.wilayah)+kv("Perusahaan / kebun",keg.perusahaan)+
-    kv("Divisi",keg.divisi)+kv("Penanggung jawab",keg.pj)+
-    kv("Jumlah rencana",keg.rencana.length+" rencana harian")+'</dl>'+
-    '<ul class="small" style="line-height:1.9;padding-left:18px">'+daftar+'</ul>'+
-    '<p class="small" style="line-height:1.7;margin-top:12px">'+
-    (match
-      ? '⚠️ ID kegiatan Excel ini sama dengan kegiatan <b>'+esc(match.judul)+'</b> yang sudah ada. Menerapkan impor akan <b>memperbarui identitas &amp; rencana</b> kegiatan itu; aktivitas, realisasi harian, foto, dan evaluasinya <b>dipertahankan</b>.'
-      : 'Menerapkan impor akan <b>menambahkan kegiatan baru</b> ini dan menjadikannya kegiatan aktif. Kegiatan lama tidak dihapus.')+'</p>'+
-    '<div class="row" style="margin-top:14px"><button class="btn btn-primary" id="applyImport" type="button">Terapkan impor</button>'+
-    '<button class="btn" data-action="tutup-sheet" type="button">Batal</button></div>');
-  bindActions(document.getElementById("sheet"));
-  document.getElementById("applyImport").addEventListener("click",function(){
-    if(!requireEdit("mengimpor data")) return;
-    if(match){
-      var rencanaLama=match.rencana;
-      ["judul","excelId","tglMulai","tglSelesai","wilayah","perusahaan","divisi","pj","tim","jenis","tujuan"]
-        .forEach(function(f){ match[f]=keg[f]; });
-      match.rencana=keg.rencana;
-      match.aktivitas.forEach(function(a){
-        if(a.rencanaId&&!match.rencana.some(function(r){return r.id===a.rencanaId;})){
-          var lama=rencanaLama.filter(function(r){return r.id===a.rencanaId;})[0];
-          var baru=lama?match.rencana.filter(function(r){
-            return r.tanggal===lama.tanggal&&r.rencana===lama.rencana;})[0]:null;
-          if(baru){ a.rencanaId=baru.id; }
-          else{
-            if(lama) a.rencanaLabel=fmtTglSingkat(lama.tanggal)+" — "+lama.rencana;
-            a.rencanaId=""; a.rencanaTuntas=false;
-          }
-        }
-      });
-      state.activeId=match.id;
-      addLog("Impor","Impor JSON perencanaan diterapkan","File "+fileName+": identitas & "+match.rencana.length+" rencana kegiatan \""+match.judul+"\" diperbarui, realisasi dipertahankan.",{kegiatan:match.judul});
-      save("✅ Impor diterapkan: rencana “"+match.judul+"” diperbarui, realisasi dipertahankan.");
-    }else{
-      state.kegiatan.unshift(keg);
-      state.activeId=keg.id;
-      addLog("Impor","Impor JSON perencanaan diterapkan","File "+fileName+": kegiatan \""+keg.judul+"\" ditambahkan ("+keg.rencana.length+" rencana).",{kegiatan:keg.judul});
-      save("✅ Impor diterapkan: kegiatan “"+keg.judul+"” ditambahkan ("+keg.rencana.length+" rencana).");
-    }
-    closeSheet(); go("persiapan");
-  });
-}
-function handlePlanningFile(file){
-  if(!requireEdit("mengimpor data")) return;
-  var reader=new FileReader();
-  reader.onload=function(){
-    try{
-      var keg=parsePlanningJSON(JSON.parse(reader.result));
-      showPlanningPreview(keg,file.name);
-    }catch(err){
-      toast("⚠️ "+(err&&err.message?err.message:"File JSON perencanaan tidak bisa dibaca."));
-    }
-  };
-  reader.readAsText(file);
-}
 /* Pulihkan: backup terpadu, JSON hasil kegiatan, hasil Daily Report 1.0 */
 function handleRestoreFile(file){
   if(!requireEdit("memulihkan data")) return;
@@ -3596,6 +4037,11 @@ function handleRestoreFile(file){
       });
     }else if(parsed&&Array.isArray(parsed.kegiatan)){
       previewRestore(parsed,"",file.name);
+    }else if(parsed&&parsed.kegiatan&&typeof parsed.kegiatan==="object"&&
+        parsed.packageType!=="hasil-kegiatan"&&!parsed.checksum&&
+        !((parsed.kegiatan.aktivitas||[]).length||(parsed.kegiatan.evaluasi||[]).length||
+          (parsed.kegiatan.realisasiHarian||[]).length)){
+      toast("⚠️ File ini format perencanaan lama dan tidak lagi didukung. Buat kegiatan dan rencana langsung di menu Persiapan, atau pulihkan backup/JSON hasil kegiatan.");
     }else if(parsed&&parsed.kegiatan&&typeof parsed.kegiatan==="object"){
       var keg=normalizeKegiatan(JSON.parse(JSON.stringify(parsed.kegiatan)));
       var buatState=function(){
@@ -3613,7 +4059,7 @@ function handleRestoreFile(file){
       }else previewRestore(buatState(),"",file.name+" (hasil kegiatan)");
     }else if(parsed&&(parsed.schema==="rundown-offline/1"||(parsed.event&&Array.isArray(parsed.plans)))){
       if(!oldPackageHasResults(parsed)){
-        toast("⚠️ File ini berisi rencana. Gunakan Impor JSON Perencanaan di menu Persiapan."); return;
+        toast("⚠️ File ini format perencanaan lama dan tidak lagi didukung. Buat kegiatan dan rencana langsung di menu Persiapan, atau pulihkan backup/JSON hasil kegiatan."); return;
       }
       var kegLama=convertOldPackage(parsed);
       previewRestore({version:APP_VERSION,kegiatan:[kegLama],activeId:kegLama.id,
@@ -3674,7 +4120,11 @@ function bindActions(root){
             "Seluruh kegiatan, rencana, aktivitas, foto, evaluasi, checklist, dan snapshot <b>milik akun @"+esc(ur.username)+" ("+esc(ur.nama)+") saja</b> akan dikosongkan menjadi nol. Akun @"+esc(ur.username)+" tetap bisa login; data akun lain tidak berubah. Tindakan ini tidak bisa dibatalkan.",
             "Ya, Reset Data @"+esc(ur.username),function(){
               try{
-                localStorage.setItem(dataKeyFor(ur.username),JSON.stringify(stateKosong()));
+                var dataLamaUr=null;
+                try{ dataLamaUr=JSON.parse(localStorage.getItem(dataKeyFor(ur.username))||"null"); }catch(e2){}
+                var kosongUr=stateKosong();
+                kosongUr.nomorBerikutnya=nomorBerikutnyaDari(dataLamaUr||{});
+                localStorage.setItem(dataKeyFor(ur.username),JSON.stringify(kosongUr));
                 localStorage.removeItem(snapKeyFor(ur.username));
               }catch(e){}
               hapusSemuaFotoUser(ur.username);
@@ -3765,11 +4215,12 @@ function bindActions(root){
           }); break;
         case "export-pdf": exportPDF(); break;
         case "export-word": exportWord(); break;
+        case "export-excel": exportExcel(); break;
         case "export-json": exportJSON(); break;
         case "export-zip": exportZIP(); break;
         case "minta-ppt": mintaPPTNagisa(); break;
         case "preview-laporan":
-          if(k){ openSheet(sheetHead("👁️ Pratinjau Laporan","Format Desain A Formal Kop Hijau — sama dengan ekspor PDF, Word (.docx), dan laporan di dalam ZIP.")+
+          if(k){ openSheet(sheetHead("👁️ Pratinjau Laporan","Format Desain A Formal Kop Hijau — sama dengan ekspor PDF, Word (.docx), Excel (.xlsx), dan laporan di dalam ZIP.")+
             '<div class="report-preview">'+reportHTML(k,false)+'</div>'+
             '<div class="row" style="margin-top:14px"><button class="btn btn-primary" data-action="export-pdf" type="button">📄 Unduh PDF</button>'+
             '<button class="btn" data-action="export-word" type="button">📝 Unduh Word</button>'+
@@ -3814,7 +4265,7 @@ function bindActions(root){
             "Seluruh kegiatan, rencana, aktivitas, foto, evaluasi, checklist, dan snapshot <b>milik akun aktif @"+esc(activeDataUser)+" saja</b> akan dikosongkan menjadi nol. Data akun lain, akun login, sesi, dan log aktivitas tidak ikut terhapus. Tindakan ini tidak bisa dibatalkan — unduh backup dulu bila perlu.",
             "Ya, Reset Kosong",function(){
               if(!requireAdmin("mereset data")) return;
-              state={version:APP_VERSION,kegiatan:[],activeId:null,checklist:{},lastUpdateCheck:state.lastUpdateCheck||"",tombstones:[]};
+              state={version:APP_VERSION,kegiatan:[],activeId:null,checklist:{},lastUpdateCheck:state.lastUpdateCheck||"",tombstones:[],nomorBerikutnya:nomorBerikutnyaDari(state)};
               catatBaseline(state);
               try{ localStorage.removeItem(snapKeyFor(activeDataUser)); }catch(e){}
               hapusSemuaFotoUser(activeDataUser);
@@ -3900,7 +4351,7 @@ function bindView(){
     if(!requireEdit("mengubah identitas kegiatan")){ render(); return; }
     var k=activeKegiatan(); if(!k) return;
     var fd=new FormData(this);
-    ["judul","excelId","tglMulai","tglSelesai","wilayah","perusahaan","divisi","pj","tim","jenis","status","tujuan"].forEach(function(f){
+    ["judul","tglMulai","tglSelesai","wilayah","perusahaan","divisi","pj","tim","jenis","status","tujuan"].forEach(function(f){
       k[f]=String(fd.get(f)||"").trim();
     });
     if(k.tglSelesai<k.tglMulai){ toast("⚠️ Tanggal selesai tidak boleh sebelum tanggal mulai."); return; }
@@ -3914,12 +4365,6 @@ function bindView(){
       addLog("Sistem","Checklist uji diperbarui","Item "+this.getAttribute("data-checklist")+" ditandai: "+this.value+".",{kegiatan:""});
       save("✅ Checklist uji diperbarui: "+this.value+".");
     });
-  });
-  var pf=document.getElementById("planningFile");
-  if(pf) pf.addEventListener("change",function(){
-    var file=this.files&&this.files[0]; if(!file) return;
-    handlePlanningFile(file);
-    this.value="";
   });
   Array.prototype.forEach.call(document.querySelectorAll(".restore-file-input,#restoreFile"),function(inp){
     inp.addEventListener("change",function(){
