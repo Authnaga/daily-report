@@ -133,8 +133,8 @@ td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top;line-he
 /* bottom nav (mobile) */
 nav.bottom{display:none;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--card);border-top:1px solid var(--line);
   padding:6px 4px calc(6px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-nav.bottom .inner{display:grid;grid-template-columns:repeat(7,1fr)}
-nav.bottom button{background:none;border:none;border-radius:10px;padding:6px 1px;min-height:48px;font-size:10.5px;font-weight:600;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.bottom .inner{display:grid;grid-template-columns:repeat(8,1fr)}
+nav.bottom button{background:none;border:none;border-radius:10px;padding:6px 1px;min-height:48px;font-size:9.5px;font-weight:600;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
 nav.bottom button .ic{font-size:19px;line-height:1}
 nav.bottom button.active{color:var(--green);background:var(--soft)}
 
@@ -226,7 +226,7 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
       <h1>Daily Report</h1>
       <div class="sub">Laporan kegiatan harian agronomis</div>
     </div>
-    <span class="ver-badge" id="verBadge">v1.4.0</span>
+    <span class="ver-badge" id="verBadge">v1.5.0</span>
     <div class="top-actions">
       <span class="autosave"><span class="dot"></span><span id="autosaveTxt">Autosave aktif</span></span>
       <span id="userBar" style="display:contents"></span>
@@ -250,13 +250,19 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 "use strict";
-/* ================= Daily Report v1.4.0 =================
+/* ================= Daily Report v1.5.0 =================
+   v1.5.0: menu Biaya per kegiatan (Realisasi Penggunaan
+   Biaya: dana diterima, rincian uraian/nominal/keterangan,
+   total + persen, sisa dana A-B + persen, keterangan sisa).
+   Tampil sebagai bagian 6 di pratinjau/PDF/Word/ZIP dan
+   sheet Biaya di Excel (6 sheet); ikut backup/gabung per
+   id rincian, backup lama tanpa biaya tidak menghapus biaya.
    v1.4.0: ID kegiatan otomatis berurutan per akun (DR-0001,
    DR-0002, ...; penghitung persisten, nomor terhapus tidak
    dipakai ulang, kegiatan lama diberi nomor urut paling lama
    dibuat). Konsep ID manual lama dan impor perencanaan lama
    dicabut; backup/JSON hasil lama tetap bisa dipulihkan.
-   Output baru Laporan Excel .xlsx (OOXML Office 2021, 5 sheet:
+   Output Laporan Excel .xlsx (OOXML Office 2021, kini 6 sheet:
    Laporan, Rencana Harian, Realisasi, Evaluasi Harian dengan
    foto dokumentasi tertanam di kolom Tindak Lanjut /
    Dokumentasi, Rekap).
@@ -277,7 +283,7 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
    Sistem mandiri, login lokal di perangkat. Data tersimpan
    lokal (localStorage + IndexedDB foto). Pertama dibuka
    kosong, siap tambah kegiatan. */
-var APP_VERSION = "1.4.0";
+var APP_VERSION = "1.5.0";
 var LS_KEY = "daily-report-v1";
 var LS_SNAP = "daily-report-snapshots-v1";
 var LS_WIPE = "daily-report-wipe-v122";
@@ -297,7 +303,8 @@ var CHECKLIST_DEF = [
   ["word","Export Word","Unduh laporan Word (.docx) dan buka hasilnya di Word 2021."],
   ["zip","Export ZIP foto","Unduh paket ZIP berisi laporan, JSON, dan foto."],
   ["backup","Backup & restore","Buat backup, lalu pulihkan dari file/snapshot dengan preview."],
-  ["excel","Export Excel","Unduh laporan Excel (.xlsx) di Ekspor dan buka hasilnya di Excel 2021; cek 5 sheet dan foto dokumentasi di sheet Evaluasi Harian."],
+  ["excel","Export Excel","Unduh laporan Excel (.xlsx) di Ekspor dan buka hasilnya di Excel 2021; cek 6 sheet, foto dokumentasi di sheet Evaluasi Harian, dan nominal di sheet Biaya."],
+  ["biaya","Menu Biaya","Isi dana diterima dan rincian biaya di menu Biaya, cek total/sisa/persen otomatis, lalu lihat bagian 6 di pratinjau laporan."],
   ["hasil-json","Ekspor & pulihkan JSON hasil","Unduh JSON hasil kegiatan di Ekspor, lalu pulihkan kembali dari file itu."],
   ["pwa","Install PWA / layar utama","Tambahkan ke layar utama dari menu browser."],
   ["offline","Mode offline","Matikan internet, aplikasi dan data tetap bisa dibuka."],
@@ -369,6 +376,73 @@ function namaFileLaporan(k,ext){
   return "Daily_Report_"+idKegiatan(k)+"_"+slugJudulFile(k&&k.judul)+"."+ext;
 }
 
+
+/* ---------- Realisasi Penggunaan Biaya ---------- */
+function parseNominal(v){
+  if(typeof v==="number") return isFinite(v)?Math.max(0,Math.floor(v)):0;
+  var t=String(v==null?"":v).trim().replace(/rp\.?/gi,"").replace(/\s+/g,"");
+  if(!t) return 0;
+  if(t.indexOf(".")>=0&&t.indexOf(",")>=0) t=t.replace(/\./g,"").replace(",",".");
+  else if(/^\d{1,3}(,\d{3})+$/.test(t)) t=t.replace(/,/g,"");
+  else if(t.indexOf(",")>=0) t=t.replace(",",".");
+  else if(/^\d{1,3}(\.\d{3})+$/.test(t)) t=t.replace(/\./g,"");
+  var n=parseFloat(t);
+  return isFinite(n)?Math.max(0,Math.floor(n)):0;
+}
+function fmtAngka(n){
+  n=Math.round(Number(n)||0);
+  var neg=n<0; n=Math.abs(n);
+  return (neg?"-":"")+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,".");
+}
+function fmtRupiah(n){
+  n=Math.round(Number(n)||0);
+  return (n<0?"-Rp":"Rp")+fmtAngka(Math.abs(n));
+}
+function fmtPersenBiaya(bagian,dana){
+  if(!(Number(dana)>0)) return "—";
+  var p=Math.round((Number(bagian)||0)/Number(dana)*1000)/10;
+  return String(p).replace(".",",")+"%";
+}
+function biayaKosong(){
+  return {danaDiterima:0,rincian:[],keteranganSisa:"",updatedAt:""};
+}
+function normalizeBiaya(b){
+  if(!b||typeof b!=="object"||Array.isArray(b)) return biayaKosong();
+  var seen={};
+  return {
+    danaDiterima:parseNominal(b.danaDiterima),
+    rincian:(Array.isArray(b.rincian)?b.rincian:[]).map(function(x){
+      x=(x&&typeof x==="object")?x:{};
+      return {id:safeId(x.id,seen),uraian:str(x.uraian).trim(),
+        nominal:parseNominal(x.nominal),keterangan:str(x.keterangan).trim(),
+        updatedAt:validWaktu(x.updatedAt)?x.updatedAt:""};
+    }).filter(function(x){ return x.uraian||x.nominal>0||x.keterangan; }),
+    keteranganSisa:str(b.keteranganSisa).trim(),
+    updatedAt:validWaktu(b.updatedAt)?b.updatedAt:""
+  };
+}
+function hitungBiaya(k){
+  var b=normalizeBiaya(k&&k.biaya);
+  var total=b.rincian.reduce(function(s,x){return s+x.nominal;},0);
+  return {biaya:b,dana:b.danaDiterima,total:total,sisa:b.danaDiterima-total,
+    pctTotal:b.danaDiterima>0?total/b.danaDiterima:null,
+    pctSisa:b.danaDiterima>0?(b.danaDiterima-total)/b.danaDiterima:null,
+    ada:b.danaDiterima>0||b.rincian.length>0};
+}
+function biayaBarisLaporan(k){
+  var h=hitungBiaya(k), b=h.biaya;
+  var rows=[["A","Dana diterima",h.dana,"",true],
+    ["B","Rincian penggunaan dana","","",true]];
+  b.rincian.forEach(function(x,i){
+    rows.push([String(i+1),x.uraian||"—",x.nominal,x.keterangan||"",false]);
+  });
+  rows.push(["","Total penggunaan dana",h.total,
+    h.dana>0?fmtPersenBiaya(h.total,h.dana)+" dari dana diterima":"",true]);
+  rows.push(["C","Sisa dana (A - B)",h.sisa,
+    [h.dana>0?fmtPersenBiaya(h.sisa,h.dana)+" dari dana diterima":"",
+     b.keteranganSisa].filter(Boolean).join(" — "),true]);
+  return rows;
+}
 
 /* ---------- kompatibilitas data lama & format Daily Report 1.0 ---------- */
 function str(v){ return v==null?"":String(v); }
@@ -442,6 +516,7 @@ function normalizeKegiatan(k){
       topik:str(h.topik||h.name),targetCapaian:str(h.targetCapaian||h.target),
       updatedAt:validWaktu(h.updatedAt)?h.updatedAt:""};
   });
+  k.biaya=normalizeBiaya(k.biaya);
   return k;
 }
 function normalizeState(s){
@@ -464,7 +539,7 @@ function normalizeState(s){
   if(!s.checklist||typeof s.checklist!=="object"||Array.isArray(s.checklist)) s.checklist={};
   delete s.checklist.impor; /* item checklist konsep lama */
   s.tombstones=(Array.isArray(s.tombstones)?s.tombstones:[]).filter(function(t){
-    return t&&["kegiatan","rencana","aktivitas","evaluasi","realisasiHarian"].indexOf(t.jenis)>=0&&
+    return t&&["kegiatan","rencana","aktivitas","evaluasi","realisasiHarian","rincianBiaya"].indexOf(t.jenis)>=0&&
       /^[A-Za-z0-9_-]{1,80}$/.test(str(t.id))&&validWaktu(t.deletedAt);
   }).map(function(t){ return {jenis:t.jenis,kegiatanId:str(t.kegiatanId),id:str(t.id),
     deletedAt:t.deletedAt,label:str(t.label)}; }).slice(-500);
@@ -753,17 +828,18 @@ function muatFotoUser(username){
 }
 /* ---------- Terima Update gabung (updatedAt + tombstone) ---------- */
 var LABEL_JENIS={kegiatan:"Kegiatan",rencana:"Rencana",aktivitas:"Aktivitas",
-  evaluasi:"Evaluasi",realisasiHarian:"Realisasi harian"};
+  evaluasi:"Evaluasi",realisasiHarian:"Realisasi harian",rincianBiaya:"Rincian biaya"};
 function labelEntitas(jenis,e){
   if(!e) return "";
   return jenis==="kegiatan"?e.judul:jenis==="rencana"?e.rencana:
-    jenis==="aktivitas"?e.judul:jenis==="evaluasi"?(e.tanggal+" "+e.status):(e.topik||e.tanggal);
+    jenis==="aktivitas"?e.judul:jenis==="evaluasi"?(e.tanggal+" "+e.status):
+    jenis==="rincianBiaya"?(e.uraian||"Rincian biaya"):(e.topik||e.tanggal);
 }
 function tandaSatu(jenis,e){
   var salin={};
   Object.keys(e).forEach(function(f){
     if(f==="updatedAt"||f==="foto"||f==="nomor") return;
-    if(SUB_JENIS.indexOf(f)>=0) return;
+    if(SUB_JENIS.indexOf(f)>=0||f==="biaya") return;
     salin[f]=e[f];
   });
   if(jenis==="aktivitas"&&e.foto){
@@ -779,6 +855,9 @@ function petaTanda(s){
     SUB_JENIS.forEach(function(jenis){
       (k[jenis]||[]).forEach(function(e){ peta[jenis+"|"+k.id+"|"+e.id]=tandaSatu(jenis,e); });
     });
+    var b=normalizeBiaya(k.biaya);
+    peta["biaya|"+k.id]=JSON.stringify({danaDiterima:b.danaDiterima,keteranganSisa:b.keteranganSisa});
+    b.rincian.forEach(function(e){ peta["rincianBiaya|"+k.id+"|"+e.id]=tandaSatu("rincianBiaya",e); });
   });
   return peta;
 }
@@ -794,6 +873,16 @@ function capUpdatedAt(){
       (k[jenis]||[]).forEach(function(e){
         if(baselineEntitas[jenis+"|"+k.id+"|"+e.id]!==tandaSatu(jenis,e)) e.updatedAt=sekarang;
       });
+    });
+    k.biaya=normalizeBiaya(k.biaya);
+    var tandaBiaya=JSON.stringify({danaDiterima:k.biaya.danaDiterima,keteranganSisa:k.biaya.keteranganSisa});
+    if(baselineEntitas["biaya|"+k.id]!==tandaBiaya){
+      k.biaya.updatedAt=sekarang; k.updatedAt=sekarang;
+    }
+    k.biaya.rincian.forEach(function(e){
+      if(baselineEntitas["rincianBiaya|"+k.id+"|"+e.id]!==tandaSatu("rincianBiaya",e)){
+        e.updatedAt=sekarang; k.biaya.updatedAt=sekarang; k.updatedAt=sekarang;
+      }
     });
   });
   catatBaseline(state);
@@ -850,6 +939,57 @@ function hitungGabung(lokal,masuk){
           :"jam ubah sama, versi perangkat dipertahankan"));
     }
   }
+  function gabungBiaya(kH,kM){
+    kH.biaya=normalizeBiaya(kH.biaya); kM.biaya=normalizeBiaya(kM.biaya);
+    var bH=kH.biaya, bM=kM.biaya;
+    var masukKosong=!bM.danaDiterima&&!bM.rincian.length&&!bM.keteranganSisa;
+    var lokalKosong=!bH.danaDiterima&&!bH.rincian.length&&!bH.keteranganSisa;
+    /* backup lama tanpa biaya tidak menghapus biaya lokal */
+    if(masukKosong&&!validWaktu(bM.updatedAt)){
+      if(!lokalKosong) tetap++;
+      return;
+    }
+    if(lokalKosong&&!validWaktu(bH.updatedAt)&&(bM.danaDiterima||bM.keteranganSisa)){
+      bH.danaDiterima=bM.danaDiterima; bH.keteranganSisa=bM.keteranganSisa;
+      bH.updatedAt=bM.updatedAt;
+      baru.push("Biaya “Dana diterima & sisa” ("+kM.judul+")");
+    }else{
+      banding("rincianBiaya",kM.judul,
+        {id:"biaya",uraian:"Dana diterima & sisa",danaDiterima:bH.danaDiterima,
+         keteranganSisa:bH.keteranganSisa,updatedAt:bH.updatedAt},
+        {id:"biaya",uraian:"Dana diterima & sisa",danaDiterima:bM.danaDiterima,
+         keteranganSisa:bM.keteranganSisa,updatedAt:bM.updatedAt},
+        function(){
+          bH.danaDiterima=bM.danaDiterima; bH.keteranganSisa=bM.keteranganSisa;
+          bH.updatedAt=bM.updatedAt;
+        });
+    }
+    var idMasuk={};
+    bM.rincian.forEach(function(eM){
+      idMasuk[eM.id]=1;
+      var eH=bH.rincian.filter(function(x){return x.id===eM.id;})[0];
+      if(!eH){
+        var tL=tombstoneDi(hasil.tombstones,"rincianBiaya",kM.id,eM.id);
+        if(tL&&(!validWaktu(eM.updatedAt)||tL.deletedAt>=eM.updatedAt)){
+          dihapus.push("Rincian biaya “"+labelEntitas("rincianBiaya",eM)+"” ("+kM.judul+
+            ") — sudah dihapus di perangkat ("+fmtJamUbah(tL.deletedAt)+")");
+          return;
+        }
+        bH.rincian.push(JSON.parse(JSON.stringify(eM)));
+        baru.push("Rincian biaya “"+labelEntitas("rincianBiaya",eM)+"” ("+kM.judul+")");
+        return;
+      }
+      banding("rincianBiaya",kM.judul,eH,eM,function(){
+        Object.keys(eM).forEach(function(f){ eH[f]=eM[f]; });
+      });
+    });
+    bH.rincian.forEach(function(eH){
+      if(!idMasuk[eH.id]&&!tombstoneDi(masuk.tombstones,"rincianBiaya",kM.id,eH.id)) tetap++;
+    });
+    if(validWaktu(bM.updatedAt)&&(!validWaktu(bH.updatedAt)||bM.updatedAt>bH.updatedAt)&&
+       bH.danaDiterima===bM.danaDiterima&&bH.keteranganSisa===bM.keteranganSisa)
+      bH.updatedAt=bM.updatedAt;
+  }
   (masuk.kegiatan||[]).forEach(function(kM){
     var kH=hasil.kegiatan.filter(function(x){return x.id===kM.id;})[0];
     if(!kH){
@@ -866,11 +1006,14 @@ function hitungGabung(lokal,masuk){
           baru.push(LABEL_JENIS[jenis]+" “"+labelEntitas(jenis,e)+"” ("+kM.judul+")");
         });
       });
+      normalizeBiaya(kM.biaya).rincian.forEach(function(e){
+        baru.push("Rincian biaya “"+labelEntitas("rincianBiaya",e)+"” ("+kM.judul+")");
+      });
       return;
     }
     banding("kegiatan","",kH,kM,function(){
       Object.keys(kM).forEach(function(f){
-        if(SUB_JENIS.indexOf(f)<0&&f!=="nomor") kH[f]=kM[f];
+        if(SUB_JENIS.indexOf(f)<0&&f!=="nomor"&&f!=="biaya") kH[f]=kM[f];
       });
     });
     SUB_JENIS.forEach(function(jenis){
@@ -900,6 +1043,7 @@ function hitungGabung(lokal,masuk){
         if(!idMasuk[eH.id]&&!tombstoneDi(masuk.tombstones,jenis,kM.id,eH.id)) tetap++;
       });
     });
+    gabungBiaya(kH,kM);
   });
   /* kegiatan cuma di perangkat: tetap */
   hasil.kegiatan.forEach(function(kH){
@@ -907,6 +1051,7 @@ function hitungGabung(lokal,masuk){
        !tombstoneDi(masuk.tombstones,"kegiatan","",kH.id)){
       tetap++;
       SUB_JENIS.forEach(function(jenis){ tetap+=(kH[jenis]||[]).length; });
+      tetap+=normalizeBiaya(kH.biaya).rincian.length;
     }
   });
   /* tombstone dari file: hapus entitas yang masih ada bila hapusnya
@@ -925,10 +1070,14 @@ function hitungGabung(lokal,masuk){
     }else{
       var keg=hasil.kegiatan.filter(function(x){return x.id===t.kegiatanId;})[0];
       if(!keg) return;
-      var eH=keg[t.jenis].filter(function(x){return x.id===t.id;})[0];
+      if(t.jenis==="rincianBiaya") keg.biaya=normalizeBiaya(keg.biaya);
+      var daftarT=t.jenis==="rincianBiaya"?keg.biaya.rincian:keg[t.jenis];
+      var eH=daftarT.filter(function(x){return x.id===t.id;})[0];
       if(eH&&(!validWaktu(eH.updatedAt)||t.deletedAt>=eH.updatedAt)){
         if(t.jenis==="aktivitas") fotoHapus.push([keg.id,eH.id]);
-        keg[t.jenis]=keg[t.jenis].filter(function(x){return x.id!==t.id;});
+        if(t.jenis==="rincianBiaya")
+          keg.biaya.rincian=keg.biaya.rincian.filter(function(x){return x.id!==t.id;});
+        else keg[t.jenis]=keg[t.jenis].filter(function(x){return x.id!==t.id;});
         dihapus.push(LABEL_JENIS[t.jenis]+" “"+labelEntitas(t.jenis,eH)+"” ("+keg.judul+
           ") — dihapus di file ("+fmtJamUbah(t.deletedAt)+")");
       }else if(eH){
@@ -950,7 +1099,8 @@ function hitungGabung(lokal,masuk){
       hidup=hasil.kegiatan.filter(function(x){return x.id===t.id;})[0];
     else{
       var keg=hasil.kegiatan.filter(function(x){return x.id===t.kegiatanId;})[0];
-      if(keg) hidup=keg[t.jenis].filter(function(x){return x.id===t.id;})[0];
+      if(keg) hidup=(t.jenis==="rincianBiaya"?normalizeBiaya(keg.biaya).rincian:keg[t.jenis])
+        .filter(function(x){return x.id===t.id;})[0];
     }
     return !hidup||!validWaktu(hidup.updatedAt)||t.deletedAt>=hidup.updatedAt;
   }).slice(-500);
@@ -1152,7 +1302,8 @@ function doLogout(){
 /* ---------- navigasi ---------- */
 var MENUS=[
   ["beranda","🏠","Beranda"],["persiapan","📋","Persiapan"],["realisasi","▶️","Realisasi"],
-  ["evaluasi","🎯","Evaluasi"],["rekap","📊","Rekap"],["ekspor","📤","Ekspor"],["lainnya","⚙️","Lainnya"]
+  ["evaluasi","🎯","Evaluasi"],["biaya","💰","Biaya"],["rekap","📊","Rekap"],
+  ["ekspor","📤","Ekspor"],["lainnya","⚙️","Lainnya"]
 ];
 var currentView="beranda";
 function renderNav(){
@@ -1175,13 +1326,13 @@ function render(){
   var v=document.getElementById("view");
   if(!currentUser()){ v.innerHTML=viewLogin(); bindView(); return; }
   if(currentView==="logAktivitas"&&!isAdmin()) currentView="lainnya";
-  var fn={beranda:viewBeranda,persiapan:viewPersiapan,realisasi:viewRealisasi,evaluasi:viewEvaluasi,rekap:viewRekap,ekspor:viewEkspor,lainnya:viewLainnya,
+  var fn={beranda:viewBeranda,persiapan:viewPersiapan,realisasi:viewRealisasi,evaluasi:viewEvaluasi,biaya:viewBiaya,rekap:viewRekap,ekspor:viewEkspor,lainnya:viewLainnya,
     infoLogin:viewInfoLogin,kelolaPengguna:viewKelolaPengguna,logAktivitas:viewLogAktivitas}[currentView]||viewBeranda;
   v.innerHTML=fn();
   bindView();
   if(isLihat()){
     Array.prototype.forEach.call(
-      document.querySelectorAll("#formIdentitas input,#formIdentitas select,#formIdentitas textarea,#formIdentitas button,[data-checklist]"),
+      document.querySelectorAll("#formIdentitas input,#formIdentitas select,#formIdentitas textarea,#formIdentitas button,#formBiaya input,#formBiaya textarea,#formBiaya button,[data-checklist]"),
       function(el){ el.disabled=true; });
   }
 }
@@ -1274,8 +1425,9 @@ function viewBeranda(){
     '<b>1. Persiapan</b> — identitas kegiatan (ID otomatis berurutan) + rencana harian &nbsp;→&nbsp; '+
     '<b>2. Realisasi</b> — target capaian harian, aktivitas per jam (rencana terkait, target capaian, PIC aktual, selesai hari berikutnya), hasil, kesimpulan/saran, lokasi, foto &nbsp;→&nbsp; '+
     '<b>3. Evaluasi</b> — ketercapaian per hari &nbsp;→&nbsp; '+
-    '<b>4. Rekap</b> — rencana vs realisasi &nbsp;→&nbsp; '+
-    '<b>5. Ekspor</b> — PDF / Word / Excel / JSON / ZIP foto.</p>'+
+    '<b>4. Biaya</b> — realisasi penggunaan dana &nbsp;→&nbsp; '+
+    '<b>5. Rekap</b> — rencana vs realisasi &nbsp;→&nbsp; '+
+    '<b>6. Ekspor</b> — PDF / Word / Excel / JSON / ZIP foto.</p>'+
     '<p class="small muted" style="margin-top:8px;line-height:1.7">Login lokal di perangkat ini. Data tersimpan otomatis (autosave) di perangkat ini. Mulai dari kosong: tambah kegiatan baru di Beranda, lalu isi identitas dan rencana hariannya di menu Persiapan.</p></div>';
   return html;
 }
@@ -1462,6 +1614,86 @@ function hitungRekap(k){
     hariLengkap:hariLengkap,
     pctLengkap:perTanggal.length?Math.round(hariLengkap/perTanggal.length*100):0};
 }
+/* ================= BIAYA ================= */
+function bacaFormBiaya(k,simpan){
+  var form=document.getElementById("formBiaya");
+  if(!form||!k) return false;
+  var rincian=[];
+  Array.prototype.forEach.call(form.querySelectorAll("[data-biaya-row]"),function(tr){
+    var uraian=tr.querySelector(".biaya-uraian").value.trim();
+    var nominal=parseNominal(tr.querySelector(".biaya-nominal").value);
+    var keterangan=tr.querySelector(".biaya-keterangan").value.trim();
+    if(simpan&&!uraian&&!nominal&&!keterangan) return;
+    rincian.push({id:tr.getAttribute("data-biaya-row")||uid(),uraian:uraian,
+      nominal:nominal,keterangan:keterangan,
+      updatedAt:tr.getAttribute("data-biaya-updated")||""});
+  });
+  k.biaya={danaDiterima:parseNominal(document.getElementById("biayaDana").value),
+    rincian:rincian,
+    keteranganSisa:document.getElementById("biayaKeteranganSisa").value.trim(),
+    updatedAt:normalizeBiaya(k.biaya).updatedAt};
+  return true;
+}
+function segarkanHitunganBiaya(){
+  var danaEl=document.getElementById("biayaDana");
+  if(!danaEl) return;
+  var dana=parseNominal(danaEl.value), total=0;
+  Array.prototype.forEach.call(document.querySelectorAll(".biaya-nominal"),function(inp){
+    total+=parseNominal(inp.value);
+  });
+  var sisa=dana-total;
+  var set=function(id,txt){ var el=document.getElementById(id); if(el) el.textContent=txt; };
+  set("biayaTotal",fmtRupiah(total));
+  set("biayaTotalPersen",dana>0?fmtPersenBiaya(total,dana)+" dari dana diterima":"persen — (dana belum diisi)");
+  set("biayaSisa",fmtRupiah(sisa));
+  set("biayaSisaPersen",dana>0?fmtPersenBiaya(sisa,dana)+" dari dana diterima":"persen — (dana belum diisi)");
+  var sisaEl=document.getElementById("biayaSisa");
+  if(sisaEl) sisaEl.style.color=sisa<0?"var(--red)":"";
+  var warn=document.getElementById("biayaSisaWarn");
+  if(warn) warn.style.display=sisa<0?"block":"none";
+}
+function viewBiaya(){
+  var html='<h2 class="view-title">Biaya</h2><p class="view-sub">Realisasi penggunaan biaya kegiatan aktif: dana diterima, rincian penggunaan, total, dan sisa dana. Muncul sebagai bagian 6 di laporan bila ada dana/rincian.</p>';
+  html+=kegiatanPicker();
+  var k=activeKegiatan();
+  if(!k) return html+noKegiatan();
+  k.biaya=normalizeBiaya(k.biaya);
+  var h=hitungBiaya(k), b=h.biaya;
+  var rows=b.rincian.length?b.rincian:[{id:uid(),uraian:"",nominal:0,keterangan:"",updatedAt:""}];
+  html+='<div class="card"><h3>💰 Realisasi Penggunaan Biaya — '+esc(idKegiatan(k)+" · "+k.judul)+'</h3>'+
+    '<form id="formBiaya">'+
+    fld("A. Dana diterima (Rp)",'<input type="text" id="biayaDana" class="biaya-input" inputmode="numeric" placeholder="Contoh: 600.000" value="'+(b.danaDiterima?fmtAngka(b.danaDiterima):"")+'">')+
+    '<h3 style="margin-top:18px">B. Rincian penggunaan dana</h3>'+
+    '<div class="tbl-wrap"><table><thead><tr><th style="width:44px">No</th><th>Uraian</th>'+
+    '<th style="width:170px">Nominal (Rp)</th><th>Keterangan</th><th style="width:92px">Hapus</th></tr></thead><tbody>'+
+    rows.map(function(x,i){
+      return '<tr data-biaya-row="'+esc(x.id)+'" data-biaya-updated="'+esc(x.updatedAt||"")+'">'+
+        '<td>'+(i+1)+'</td>'+
+        '<td><input type="text" class="biaya-uraian biaya-input" placeholder="Uraian penggunaan" value="'+esc(x.uraian)+'"></td>'+
+        '<td><input type="text" class="biaya-nominal biaya-input" inputmode="numeric" placeholder="0" value="'+(x.nominal?fmtAngka(x.nominal):"")+'"></td>'+
+        '<td><input type="text" class="biaya-keterangan biaya-input" placeholder="Keterangan (opsional)" value="'+esc(x.keterangan)+'"></td>'+
+        '<td><button class="btn btn-sm btn-danger" data-action="hapus-rincian-biaya" data-id="'+esc(x.id)+'" type="button">🗑️ Hapus</button></td></tr>';
+    }).join("")+
+    '</tbody></table></div>'+
+    '<div class="row" style="margin-top:12px"><button class="btn" data-action="tambah-rincian-biaya" type="button">＋ Tambah Rincian</button>'+
+    '<span class="small muted">Nominal boleh diketik 600000, 600.000, atau Rp600.000. Baris kosong dibuang saat disimpan.</span></div>'+
+    '<div class="grid grid-2" style="margin-top:16px">'+
+      '<div class="stat"><div class="num" id="biayaTotal">'+fmtRupiah(h.total)+'</div>'+
+      '<div class="lbl">Total penggunaan dana · <span id="biayaTotalPersen">'+
+      (h.dana>0?fmtPersenBiaya(h.total,h.dana)+" dari dana diterima":"persen — (dana belum diisi)")+'</span></div></div>'+
+      '<div class="stat"><div class="num" id="biayaSisa"'+(h.sisa<0?' style="color:var(--red)"':"")+'>'+fmtRupiah(h.sisa)+'</div>'+
+      '<div class="lbl">C. Sisa dana (A - B) · <span id="biayaSisaPersen">'+
+      (h.dana>0?fmtPersenBiaya(h.sisa,h.dana)+" dari dana diterima":"persen — (dana belum diisi)")+'</span></div></div>'+
+    '</div>'+
+    '<p id="biayaSisaWarn" class="small" style="display:'+(h.sisa<0?"block":"none")+';color:var(--red);font-weight:700;margin-top:10px">⚠️ Sisa dana negatif — total penggunaan melebihi dana diterima.</p>'+
+    fld("Keterangan sisa dana",'<textarea id="biayaKeteranganSisa" class="biaya-input" placeholder="Contoh: Sisa dana dikembalikan melalui transfer bank">'+esc(b.keteranganSisa)+'</textarea>',"full")+
+    '<div class="row"><button class="btn btn-primary" type="submit">💾 Simpan Biaya</button>'+
+    (isLihat()?'<span class="small muted">🔒 Akun lihat saja hanya bisa melihat biaya.</span>':
+      '<span class="small muted">Hitungan total/sisa/persen berubah otomatis saat mengetik.</span>')+
+    '</div></form></div>';
+  return html;
+}
+
 function viewRekap(){
   var html='<h2 class="view-title">Rekap</h2><p class="view-sub">Rencana vs realisasi, distribusi waktu per kategori, ketercapaian evaluasi, kelengkapan harian, dan rincian per tanggal.</p>';
   html+=kegiatanPicker();
@@ -1474,6 +1706,15 @@ function viewRekap(){
     stat(fmtDurasi(r.totalMenit),"Total waktu aktivitas ("+k.aktivitas.length+" aktivitas)")+
     stat(r.pctLengkap+"%","Kelengkapan harian ("+r.hariLengkap+"/"+r.perTanggal.length+" hari)")+'</div>';
 
+  var hb=hitungBiaya(k);
+  if(hb.ada){
+    html+='<div class="card"><h3>💰 Realisasi Penggunaan Biaya</h3>'+
+      '<p class="small" style="line-height:1.8">Dana diterima: <b>'+fmtRupiah(hb.dana)+'</b> · '+
+      'Total penggunaan: <b>'+fmtRupiah(hb.total)+'</b> ('+fmtPersenBiaya(hb.total,hb.dana)+') · '+
+      'Sisa dana: <b'+(hb.sisa<0?' style="color:var(--red)"':"")+'>'+fmtRupiah(hb.sisa)+'</b> ('+
+      fmtPersenBiaya(hb.sisa,hb.dana)+') · '+hb.biaya.rincian.length+' rincian.</p>'+
+      '<div class="row" style="margin-top:10px"><button class="btn btn-sm" data-action="goto" data-view="biaya" type="button">💰 Buka Menu Biaya</button></div></div>';
+  }
   html+='<div class="card"><h3>⚖️ Rencana vs Realisasi</h3>'+
     '<p class="small" style="line-height:1.8">Rencana harian: <b>'+k.rencana.length+'</b> item pada <b>'+r.hariRencana+'</b> hari · '+
     'Aktivitas terealisasi: <b>'+k.aktivitas.length+'</b> · Hari rencana yang ada realisasinya: <b>'+r.hariTerealisasi+'/'+r.hariRencana+'</b></p>'+
@@ -1525,11 +1766,11 @@ function viewEkspor(){
   if(!k) return html+noKegiatan();
   var jmlFoto=k.aktivitas.filter(function(a){return a.foto||a.fotoAda;}).length;
   html+='<div class="card"><h3>📤 Ekspor — '+esc(idKegiatan(k)+" · "+k.judul)+'</h3>'+
-    '<p class="small muted" style="margin-bottom:14px">'+k.rencana.length+' rencana · '+k.aktivitas.length+' aktivitas · '+jmlFoto+' foto · '+k.evaluasi.length+' evaluasi harian</p>'+
+    '<p class="small muted" style="margin-bottom:14px">'+k.rencana.length+' rencana · '+k.aktivitas.length+' aktivitas · '+jmlFoto+' foto · '+k.evaluasi.length+' evaluasi harian'+(hitungBiaya(k).ada?' · biaya '+fmtRupiah(hitungBiaya(k).total)+' dari '+fmtRupiah(hitungBiaya(k).dana):"")+'</p>'+
     '<div class="export-grid">'+
-      exportCard("📄","Laporan PDF","Laporan resmi A4 format Formal Kop Hijau: kop hijau aksen emas, angka kunci, tabel rencana/realisasi/evaluasi dengan dokumentasi foto berketerangan gambar di kolom Tindak Lanjut / Dokumentasi, kesimpulan, dan tanda tangan.",'<button class="btn btn-primary btn-block" data-action="export-pdf" type="button">Unduh PDF</button>')+
+      exportCard("📄","Laporan PDF","Laporan resmi A4 format Formal Kop Hijau: kop hijau aksen emas, angka kunci, tabel rencana/realisasi/evaluasi dengan dokumentasi foto berketerangan gambar di kolom Tindak Lanjut / Dokumentasi, kesimpulan, realisasi penggunaan biaya (bila ada), dan tanda tangan.",'<button class="btn btn-primary btn-block" data-action="export-pdf" type="button">Unduh PDF</button>')+
       exportCard("📝","Laporan Word","Dokumen .docx (Office 2021) format Formal Kop Hijau yang sama, bisa diedit lagi di Microsoft Word / LibreOffice.",'<button class="btn btn-primary btn-block" data-action="export-word" type="button">Unduh Word</button>')+
-      exportCard("📗","Laporan Excel","Workbook .xlsx (Office 2021) 5 sheet: Laporan, Rencana Harian, Realisasi, Evaluasi Harian dengan foto dokumentasi tertanam di kolom Tindak Lanjut / Dokumentasi, dan Rekap. Tabel bisa difilter dan diedit di Excel.",'<button class="btn btn-primary btn-block" data-action="export-excel" type="button">Unduh Excel</button>')+
+      exportCard("📗","Laporan Excel","Workbook .xlsx (Office 2021) 6 sheet: Laporan, Rencana Harian, Realisasi, Evaluasi Harian dengan foto dokumentasi tertanam di kolom Tindak Lanjut / Dokumentasi, Rekap, dan Biaya. Tabel bisa difilter dan diedit di Excel.",'<button class="btn btn-primary btn-block" data-action="export-excel" type="button">Unduh Excel</button>')+
       exportCard("🧾","JSON Hasil Kegiatan / Backup","Data terstruktur satu kegiatan (identitas + ID Kegiatan, rencana, realisasi & target capaian harian, aktivitas, evaluasi, rekap) dilengkapi checksum. File ini bisa dipulihkan kembali lewat Pulihkan JSON di bawah / menu Lainnya.",'<button class="btn btn-primary btn-block" data-action="export-json" type="button">Unduh JSON Hasil Kegiatan</button>')+
       exportCard("🗜️","ZIP Laporan + Foto","Paket berisi laporan Word (.docx), laporan HTML, data JSON, dan semua foto aktivitas dalam folder foto/.",'<button class="btn btn-primary btn-block" data-action="export-zip" type="button">Unduh ZIP</button>')+
       exportCard("📊","Minta PPT ke Nagisa","Buat satu paket JSON berisi laporan kegiatan aktif ini saja (persiapan, realisasi, evaluasi, rekap, target/capaian, PIC, dan foto), lalu kirim file-nya ke Nagisa untuk dibuatkan PPT di Google Slides.",'<button class="btn btn-primary btn-block" data-action="minta-ppt" type="button">📊 Minta PPT ke Nagisa</button>')+
@@ -1812,6 +2053,21 @@ function reportHTML(k,standalone){
   if(items.length) h+='<ol class="rpt-follow">'+items.map(function(x){return '<li>'+x+'</li>';}).join("")+'</ol>';
   else h+='<p>Belum ada kesimpulan atau tindak lanjut tercatat.</p>';
   h+='</section>';
+  /* 6 realisasi penggunaan biaya (hanya bila ada dana/rincian) */
+  if(hitungBiaya(k).ada){
+    h+='<section class="rpt-sec"><h2>6. Realisasi Penggunaan Biaya</h2>';
+    h+=dataTable(["No","Uraian","Nominal (Rp)","Keterangan"],
+      biayaBarisLaporan(k).map(function(row){
+        var bold=row[4];
+        return [(bold?"<b>":"")+esc(row[0])+(bold?"</b>":""),
+          (bold?"<b>":"")+esc(row[1])+(bold?"</b>":""),
+          '<span style="display:block;text-align:right'+
+            (typeof row[2]==="number"&&row[2]<0?";color:#b3261e":"")+'">'+
+            (bold?"<b>":"")+(row[2]===""?"":fmtAngka(row[2]))+(bold?"</b>":"")+"</span>",
+          esc(row[3]||"")];
+      }),[8,38,20,34]);
+    h+='</section>';
+  }
   /* tanda tangan */
   var place=[k.wilayah||k.perusahaan,fmtTglSingkat(todayISO())].filter(Boolean).join(", ");
   h+='<table class="rpt-sign"><tr>'
@@ -1849,6 +2105,7 @@ var TEMPLATE_SLIDE_DAILY_REPORT = [
   "Realisasi di lapangan",
   "Evaluasi & kendala",
   "Tindak lanjut & PIC",
+  "Realisasi penggunaan biaya (bila ada)",
   "Dokumentasi foto kegiatan berketerangan gambar"
 ];
 function pptUnique(list){
@@ -1862,7 +2119,7 @@ function pptUnique(list){
 function buatPaketPPT(k){
   if(!k) return null;
   if(!k.rencana.length && !k.aktivitas.length && !k.evaluasi.length &&
-     !(k.realisasiHarian||[]).length) return null;
+     !(k.realisasiHarian||[]).length && !hitungBiaya(k).ada) return null;
   var r=hitungRekap(k);
   var rencana=k.rencana.slice().sort(byTgl).map(function(x){
     return {tanggal:x.tanggal,rencana:x.rencana,target:x.target,
@@ -1932,6 +2189,14 @@ function buatPaketPPT(k){
         rencana:rencana},
       realisasi:{harian:harian,aktivitas:aktivitas},
       evaluasi:evaluasi,
+      biaya:(function(){ var hb=hitungBiaya(k); return {
+        danaDiterima:hb.dana,totalPenggunaan:hb.total,sisaDana:hb.sisa,
+        persenPenggunaan:hb.dana>0?Math.round(hb.total/hb.dana*1000)/10:null,
+        persenSisa:hb.dana>0?Math.round(hb.sisa/hb.dana*1000)/10:null,
+        keteranganSisa:hb.biaya.keteranganSisa,
+        rincian:hb.biaya.rincian.map(function(x){
+          return {uraian:x.uraian,nominal:x.nominal,keterangan:x.keterangan};
+        })}; })(),
       targetCapaian:{harian:harian.filter(function(h){return h.targetCapaian;}),
         perAktivitas:aktivitas.filter(function(a){return a.targetCapaian;})
           .map(function(a){return {tanggal:a.tanggal,judul:a.judul,
@@ -2327,6 +2592,21 @@ function buatDocxParts(k){
     b+=docxP(it,{num:true,left:27,hanging:18,after:4});
   });
   else b+=docxP("Belum ada kesimpulan atau tindak lanjut tercatat.");
+  /* 6 realisasi penggunaan biaya (hanya bila ada dana/rincian) */
+  if(hitungBiaya(k).ada){
+    b+=docxSection("6. Realisasi Penggunaan Biaya");
+    b+=docxDataTable([{t:"No",w:800},{t:"Uraian",w:3906},{t:"Nominal (Rp)",w:2000},{t:"Keterangan",w:3500}],
+      biayaBarisLaporan(k).map(function(row){
+        return [
+          docxSelP([{t:row[0],b:row[4]}]),
+          docxSelP([{t:row[1],b:row[4]}]),
+          [docxP([{t:row[2]===""?"":fmtAngka(row[2]),b:row[4],
+            color:(typeof row[2]==="number"&&row[2]<0)?"B3261E":undefined}],
+            {after:0,line:260,jc:"right"})],
+          docxSelP(row[3]||"")
+        ];
+      }));
+  }
   /* tanda tangan */
   var place=[k.wilayah||k.perusahaan,fmtTglSingkat(todayISO())].filter(Boolean).join(", ");
   var kolomTtd=function(tempat,peran,nama,sub){
@@ -2823,6 +3103,16 @@ function exportPDF(){
     });
   }else para("Belum ada kesimpulan atau tindak lanjut tercatat.");
 
+  /* 6 realisasi penggunaan biaya (hanya bila ada dana/rincian) */
+  if(hitungBiaya(k).ada){
+    sectionHead("6. Realisasi Penggunaan Biaya");
+    dataTable([{t:"No",w:14,boldFirst:true},{t:"Uraian",w:62,boldFirst:true},
+      {t:"Nominal (Rp)",w:38},{t:"Keterangan",w:66}],
+      biayaBarisLaporan(k).map(function(row){
+        return [row[0],row[1],row[2]===""?"":fmtAngka(row[2]),row[3]||""];
+      }));
+  }
+
   /* tanda tangan */
   ensure(52); y+=10;
   var place=pdfText([k.wilayah||k.perusahaan,fmtTglSingkat(todayISO())].filter(Boolean).join(", "));
@@ -2883,8 +3173,8 @@ function exportZIP(){
 }
 
 /* ================= LAPORAN EXCEL (.xlsx OOXML) =================
-   Workbook Office 2021 asli dibangun manual (JSZip): 5 sheet
-   Laporan, Rencana Harian, Realisasi, Evaluasi Harian, Rekap.
+   Workbook Office 2021 asli dibangun manual (JSZip): 6 sheet
+   Laporan, Rencana Harian, Realisasi, Evaluasi Harian, Rekap, Biaya.
    Foto dokumentasi tertanam sebagai drawing di sheet Evaluasi
    Harian, ter-anchor di kolom Tindak Lanjut / Dokumentasi pada
    baris tanggalnya, dengan ruang kosong di teks sel setinggi
@@ -2893,12 +3183,13 @@ var XLSX_GAYA={
   normal:0, kop:1, kopKecil:2, judul:3, sub:4, seksi:5, label:6,
   nilai:7, kpiAngka:8, kpiLabel:9, header:10, sel:11, selTengah:12,
   tanggal:13, persen:14, angka:15, kosong:16, garisEmas:17,
-  tandaTangan:18, subBagian:19, kpiPersen:20
+  tandaTangan:18, subBagian:19, kpiPersen:20, rupiah:21, rupiahLabel:22
 };
 function xlsxStylesXml(){
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
   +'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-  +'<numFmts count="1"><numFmt numFmtId="164" formatCode="dd-mmm-yyyy"/></numFmts>'
+  +'<numFmts count="2"><numFmt numFmtId="164" formatCode="dd-mmm-yyyy"/>'
+  +'<numFmt numFmtId="165" formatCode="#,##0"/></numFmts>'
   +'<fonts count="9">'
   +'<font><sz val="11"/><name val="Calibri"/></font>'
   +'<font><b/><sz val="16"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>'
@@ -2923,7 +3214,7 @@ function xlsxStylesXml(){
   +'<top style="thin"><color rgb="FFD7DFCF"/></top><bottom style="thin"><color rgb="FFD7DFCF"/></bottom><diagonal/></border>'
   +'</borders>'
   +'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-  +'<cellXfs count="21">'
+  +'<cellXfs count="23">'
   +'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
   +'<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment vertical="center"/></xf>'
   +'<xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment vertical="center"/></xf>'
@@ -2945,6 +3236,8 @@ function xlsxStylesXml(){
   +'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"><alignment horizontal="center" vertical="center"/></xf>'
   +'<xf numFmtId="0" fontId="7" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment vertical="center"/></xf>'
   +'<xf numFmtId="9" fontId="8" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center"/></xf>'
+  +'<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment horizontal="right" vertical="top"/></xf>'
+  +'<xf numFmtId="165" fontId="6" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="right" vertical="center"/></xf>'
   +'</cellXfs>'
   +'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
   +'</styleSheet>';
@@ -3276,7 +3569,30 @@ function buatXlsxParts(k){
     gabung:gabungRekap,landscape:false,beku:1,judulBaris:1,
     filter:"A1:D"+Math.max(2,1+(r.perKategori.length?r.perKategori.length+1:1))};
 
-  var sheets=[sheetLaporan,sheetRencana,sheetRealisasi,sheetEvaluasi,sheetRekap];
+  /* --- Sheet 6: Biaya (selalu ada; keterangan bila belum ada biaya) --- */
+  var hb=hitungBiaya(k);
+  var barisBiaya=[{cells:["No","Uraian","Nominal (Rp)","Keterangan","Persen"]
+    .map(function(h){return {v:h,s:G.header};}),tinggi:30}];
+  if(hb.ada){
+    biayaBarisLaporan(k).forEach(function(row){
+      var persen=null;
+      if(row[1]==="Total penggunaan dana") persen=hb.pctTotal;
+      if(row[0]==="C") persen=hb.pctSisa;
+      barisBiaya.push({cells:[
+        {v:row[0],s:row[4]?G.label:G.selTengah},
+        {v:row[1],s:row[4]?G.label:G.sel},
+        row[2]===""?{v:"",s:G.sel}:{v:row[2],s:row[4]?G.rupiahLabel:G.rupiah},
+        {v:row[3]||"",s:G.sel},
+        persen==null?{v:"",s:G.sel}:{v:persen,s:G.persen}]});
+    });
+  }else{
+    barisBiaya.push({cells:[{v:"Belum ada biaya — dana diterima dan rincian penggunaan belum diisi di menu Biaya.",s:G.kosong}]});
+  }
+  var sheetBiaya={nama:"Biaya",lebar:[10,46,22,58,14],baris:barisBiaya,
+    gabung:hb.ada?[]:["A2:E2"],landscape:false,beku:1,judulBaris:1,
+    filter:"A1:E"+Math.max(2,barisBiaya.length)};
+
+  var sheets=[sheetLaporan,sheetRencana,sheetRealisasi,sheetEvaluasi,sheetRekap,sheetBiaya];
 
   var parts={};
   var adaWebp=media.some(function(m){return /\.webp$/.test(m.file);});
@@ -3325,7 +3641,7 @@ function buatXlsxParts(k){
         +'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
         +'Target="worksheets/sheet'+(idx+1)+'.xml"/>';
     }).join("")
-    +'<Relationship Id="rId6" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+    +'<Relationship Id="rId'+(sheets.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
     +'</Relationships>';
   parts["xl/styles.xml"]=xlsxStylesXml();
   sheets.forEach(function(sh,idx){
@@ -3396,7 +3712,7 @@ function exportExcel(){
   }
   buatXlsxBlob(k).then(function(blob){
     downloadBlob(blob,namaFileLaporan(k,"xlsx"));
-    addLog("Ekspor","Laporan Excel diunduh","Kegiatan "+idKegiatan(k)+" \""+k.judul+"\" diekspor ke Excel (.xlsx) 5 sheet.",{kegiatan:k.judul});
+    addLog("Ekspor","Laporan Excel diunduh","Kegiatan "+idKegiatan(k)+" \""+k.judul+"\" diekspor ke Excel (.xlsx) 6 sheet.",{kegiatan:k.judul});
     toast("📗 Laporan Excel (.xlsx) diunduh.");
   }).catch(function(){ toast("⚠️ Gagal membuat file Excel (.xlsx)."); });
 }
@@ -3635,9 +3951,14 @@ function fnv(str){
   return "fnv-"+h.toString(16).padStart(8,"0");
 }
 function ringkasanData(s){
-  var akt=0,foto=0;
-  (s.kegiatan||[]).forEach(function(k){ akt+=k.aktivitas.length; foto+=k.aktivitas.filter(function(a){return a.foto||a.fotoAda;}).length; });
-  return (s.kegiatan||[]).length+" kegiatan · "+akt+" aktivitas · "+foto+" foto";
+  var akt=0,foto=0,rincian=0;
+  (s.kegiatan||[]).forEach(function(k){
+    akt+=k.aktivitas.length;
+    foto+=k.aktivitas.filter(function(a){return a.foto||a.fotoAda;}).length;
+    rincian+=normalizeBiaya(k.biaya).rincian.length;
+  });
+  return (s.kegiatan||[]).length+" kegiatan · "+akt+" aktivitas · "+foto+" foto"+
+    (rincian?" · "+rincian+" rincian biaya":"");
 }
 function viewLainnya(){
   var snaps=loadSnapshots();
@@ -4083,11 +4404,11 @@ function bindActions(root){
       /* guard pusat: hapus/reset/kelola hanya admin; mutasi data
          hanya hak edit (lihat saja ditolak dengan pesan jelas) */
       var AKSI_ADMIN=["hapus-kegiatan","hapus-rencana","hapus-realisasi-harian","hapus-aktivitas",
-        "hapus-evaluasi","hapus-pengguna","snapshot-hapus","log-hapus","reset-kosong",
+        "hapus-evaluasi","hapus-rincian-biaya","hapus-pengguna","snapshot-hapus","log-hapus","reset-kosong",
         "reset-data-pengguna","tambah-pengguna","edit-pengguna","reset-password","log-ekspor"];
       var AKSI_EDIT=["tambah-kegiatan","edit-kegiatan","tambah-rencana","edit-rencana",
         "tambah-realisasi-harian","edit-realisasi-harian","tambah-aktivitas","edit-aktivitas",
-        "tambah-evaluasi","edit-evaluasi","mulai-kegiatan","selesai-kegiatan",
+        "tambah-evaluasi","edit-evaluasi","tambah-rincian-biaya","mulai-kegiatan","selesai-kegiatan",
         "snapshot-buat","snapshot-preview"];
       if(AKSI_ADMIN.indexOf(act)>=0 && !requireAdmin(
           act==="log-ekspor" ? "mengekspor log aktivitas" :
@@ -4150,7 +4471,7 @@ function bindActions(root){
           state.activeId=id; if(canEdit()) save(); go("persiapan"); break;
         case "hapus-kegiatan": {
           var kh=state.kegiatan.filter(function(x){return x.id===id;})[0];
-          if(kh) confirmSheet("🗑️ Hapus kegiatan?","“"+esc(kh.judul)+"” beserta rencana, aktivitas, foto, dan evaluasinya akan dihapus dari perangkat ini.","Ya, Hapus",function(){
+          if(kh) confirmSheet("🗑️ Hapus kegiatan?","“"+esc(kh.judul)+"” beserta rencana, aktivitas, foto, evaluasi, dan biayanya akan dihapus dari perangkat ini.","Ya, Hapus",function(){
             catatTombstone("kegiatan","",kh.id,kh.judul);
             hapusFotoKegiatanIDB(activeDataUser,kh);
             state.kegiatan=state.kegiatan.filter(function(x){return x.id!==id;});
@@ -4212,6 +4533,24 @@ function bindActions(root){
             catatTombstone("evaluasi",k.id,id,evHapus?evHapus.tanggal+" "+evHapus.status:"");
             k.evaluasi=k.evaluasi.filter(function(x){return x.id!==id;}); addLog("Data","Evaluasi harian dihapus","Pada kegiatan \""+k.judul+"\".",{kegiatan:k.judul});
             save("🗑️ Evaluasi dihapus."); render();
+          }); break;
+        case "tambah-rincian-biaya":
+          if(k&&bacaFormBiaya(k,false)){
+            k.biaya.rincian.push({id:uid(),uraian:"",nominal:0,keterangan:"",updatedAt:""});
+            render();
+            var inputs=document.querySelectorAll(".biaya-uraian");
+            if(inputs.length) inputs[inputs.length-1].focus();
+          } break;
+        case "hapus-rincian-biaya":
+          if(k) confirmSheet("🗑️ Hapus rincian biaya?","Baris rincian penggunaan dana ini akan dihapus dari kegiatan aktif.","Ya, Hapus",function(){
+            bacaFormBiaya(k,false);
+            var lama=k.biaya.rincian.filter(function(x){return x.id===id;})[0];
+            if(lama&&(lama.uraian||lama.nominal||lama.keterangan))
+              catatTombstone("rincianBiaya",k.id,id,lama.uraian||"Rincian biaya");
+            k.biaya.rincian=k.biaya.rincian.filter(function(x){return x.id!==id;});
+            k.biaya=normalizeBiaya(k.biaya);
+            addLog("Data","Rincian biaya dihapus","Rincian \""+(lama&&lama.uraian?lama.uraian:"(kosong)")+"\" dihapus pada kegiatan \""+k.judul+"\".",{kegiatan:k.judul});
+            save("🗑️ Rincian biaya dihapus."); render();
           }); break;
         case "export-pdf": exportPDF(); break;
         case "export-word": exportWord(); break;
@@ -4358,6 +4697,27 @@ function bindView(){
     addLog("Data","Identitas kegiatan disimpan","Identitas kegiatan \""+k.judul+"\" disimpan dari Persiapan.",{kegiatan:k.judul});
     save("✅ Identitas kegiatan disimpan."); render();
   });
+  var fb=document.getElementById("formBiaya");
+  if(fb){
+    Array.prototype.forEach.call(fb.querySelectorAll(".biaya-input"),function(inp){
+      inp.addEventListener("input",segarkanHitunganBiaya);
+    });
+    fb.addEventListener("submit",function(e){
+      e.preventDefault();
+      if(!requireEdit("mengubah biaya")){ render(); return; }
+      var k=activeKegiatan(); if(!k) return;
+      if(!bacaFormBiaya(k,true)) return;
+      k.biaya=normalizeBiaya(k.biaya);
+      var h=hitungBiaya(k);
+      addLog("Data","Biaya disimpan","Realisasi penggunaan biaya kegiatan \""+k.judul+
+        "\": dana "+fmtRupiah(h.dana)+", total "+fmtRupiah(h.total)+
+        " ("+fmtPersenBiaya(h.total,h.dana)+"), sisa "+fmtRupiah(h.sisa)+
+        " ("+fmtPersenBiaya(h.sisa,h.dana)+"), "+h.biaya.rincian.length+" rincian.",
+        {kegiatan:k.judul});
+      save("✅ Biaya disimpan: total "+fmtRupiah(h.total)+", sisa "+fmtRupiah(h.sisa)+".");
+      render();
+    });
+  }
   Array.prototype.forEach.call(document.querySelectorAll("[data-checklist]"),function(s){
     s.addEventListener("change",function(){
       if(!requireEdit("mengubah checklist uji")){ render(); return; }
