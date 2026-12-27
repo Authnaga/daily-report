@@ -156,7 +156,7 @@ nav.bottom button.active{color:var(--green);background:var(--soft)}
 .export-card .ic{font-size:28px}
 .export-card b{display:block;margin:8px 0 4px;font-size:15px;color:var(--green)}
 .export-card p{font-size:13px;color:var(--muted);line-height:1.55;margin-bottom:12px}
-.report-preview{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 10px 30px rgba(20,50,30,.14)}
+.report-preview{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:auto;box-shadow:0 10px 30px rgba(20,50,30,.14)}
 .kv{display:grid;grid-template-columns:170px 1fr;gap:5px 14px;font-size:13.5px;margin:12px 0}
 .kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:600}
 
@@ -226,7 +226,7 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
       <h1>Daily Report</h1>
       <div class="sub">Laporan kegiatan harian agronomis</div>
     </div>
-    <span class="ver-badge" id="verBadge">v1.5.0</span>
+    <span class="ver-badge" id="verBadge">v1.6.0</span>
     <div class="top-actions">
       <span class="autosave"><span class="dot"></span><span id="autosaveTxt">Autosave aktif</span></span>
       <span id="userBar" style="display:contents"></span>
@@ -250,7 +250,17 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 "use strict";
-/* ================= Daily Report v1.5.0 =================
+/* ================= Daily Report v1.6.0 =================
+   v1.6.0: desain output laporan versi 4 (RDN) landscape A4
+   untuk pratinjau, Word, PDF, dan HTML ZIP: kop satu baris
+   PT Tazar Guna Mandiri | Daily Report | RDN-XXX/MM/YYYY,
+   bagian 01 Identitas, 02 Rekap rencana-realisasi,
+   03 Distribusi waktu (bar), 04 Rincian aktivitas dengan
+   dokumentasi foto per aktivitas, 05 Evaluasi pelaksanaan,
+   06 Realisasi Penggunaan Biaya (bila ada), Pengesahan.
+   Nomor RDN hanya turunan saat output dibuat (urutan kegiatan
+   dalam bulan tanggal mulai), tidak disimpan di data/backup/
+   gabung; ID internal DR-xxxx tetap. Excel tetap 6 sheet.
    v1.5.0: menu Biaya per kegiatan (Realisasi Penggunaan
    Biaya: dana diterima, rincian uraian/nominal/keterangan,
    total + persen, sisa dana A-B + persen, keterangan sisa).
@@ -283,7 +293,7 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
    Sistem mandiri, login lokal di perangkat. Data tersimpan
    lokal (localStorage + IndexedDB foto). Pertama dibuka
    kosong, siap tambah kegiatan. */
-var APP_VERSION = "1.5.0";
+var APP_VERSION = "1.6.0";
 var LS_KEY = "daily-report-v1";
 var LS_SNAP = "daily-report-snapshots-v1";
 var LS_WIPE = "daily-report-wipe-v122";
@@ -299,12 +309,12 @@ var CHECKLIST_DEF = [
   ["galeri","Foto dari galeri","Pilih foto yang sudah ada di galeri HP."],
   ["lokasi","Lokasi aktual","Isi lokasi aktual aktivitas di lapangan (teks/GPS manual)."],
   ["autosave","Autosave","Tutup lalu buka lagi aplikasi, data terakhir tetap ada."],
-  ["pdf","Export PDF","Unduh laporan PDF dan buka hasilnya."],
-  ["word","Export Word","Unduh laporan Word (.docx) dan buka hasilnya di Word 2021."],
+  ["pdf","Export PDF","Unduh laporan PDF landscape A4 desain versi 4 (nomor RDN, bagian 01-07) dan buka hasilnya."],
+  ["word","Export Word","Unduh laporan Word (.docx) landscape A4 desain versi 4 dan buka hasilnya di Word 2021."],
   ["zip","Export ZIP foto","Unduh paket ZIP berisi laporan, JSON, dan foto."],
   ["backup","Backup & restore","Buat backup, lalu pulihkan dari file/snapshot dengan preview."],
   ["excel","Export Excel","Unduh laporan Excel (.xlsx) di Ekspor dan buka hasilnya di Excel 2021; cek 6 sheet, foto dokumentasi di sheet Evaluasi Harian, dan nominal di sheet Biaya."],
-  ["biaya","Menu Biaya","Isi dana diterima dan rincian biaya di menu Biaya, cek total/sisa/persen otomatis, lalu lihat bagian 6 di pratinjau laporan."],
+  ["biaya","Menu Biaya","Isi dana diterima dan rincian biaya di menu Biaya, cek total/sisa/persen otomatis, lalu lihat bagian 06 di pratinjau laporan."],
   ["hasil-json","Ekspor & pulihkan JSON hasil","Unduh JSON hasil kegiatan di Ekspor, lalu pulihkan kembali dari file itu."],
   ["pwa","Install PWA / layar utama","Tambahkan ke layar utama dari menu browser."],
   ["offline","Mode offline","Matikan internet, aplikasi dan data tetap bisa dibuka."],
@@ -372,8 +382,27 @@ function slugJudulFile(s){
     .filter(Boolean).map(function(w){ return w.charAt(0).toUpperCase()+w.slice(1); });
   return (kata.join("-").slice(0,60).replace(/-+$/,"")||"Kegiatan");
 }
+/* Nomor laporan RDN: HANYA turunan saat output laporan dibuat.
+   Urutan kegiatan akun aktif dalam bulan tanggal mulai kegiatan
+   (urut tanggal mulai, lalu nomor ID internal sebagai urutan
+   dibuat). Tidak disimpan sebagai field kegiatan, tidak ikut
+   backup/gabung, dan tidak mengubah ID internal DR-xxxx. */
+function nomorRDN(k,daftar){
+  if(!k) return "RDN-001/"+todayISO().slice(5,7)+"/"+todayISO().slice(0,4);
+  var bulan=String(k.tglMulai||todayISO()).slice(0,7);
+  var sumber=daftar||((typeof state!=="undefined"&&state&&state.kegiatan)||[]);
+  var list=sumber.filter(function(x){ return x&&String(x.tglMulai||"").slice(0,7)===bulan; });
+  if(!list.some(function(x){return x.id===k.id;})) list=list.concat([k]);
+  list=list.slice().sort(function(a,b){
+    if(a.tglMulai!==b.tglMulai) return a.tglMulai<b.tglMulai?-1:1;
+    return (Number(a.nomor)||0)-(Number(b.nomor)||0);
+  });
+  var idx=0;
+  list.forEach(function(x,i){ if(x.id===k.id) idx=i; });
+  return "RDN-"+String(idx+1).padStart(3,"0")+"/"+bulan.slice(5,7)+"/"+bulan.slice(0,4);
+}
 function namaFileLaporan(k,ext){
-  return "Daily_Report_"+idKegiatan(k)+"_"+slugJudulFile(k&&k.judul)+"."+ext;
+  return "Laporan_"+nomorRDN(k).replace(/\//g,"-")+"_"+slugJudulFile(k&&k.judul)+"."+ext;
 }
 
 
@@ -469,6 +498,7 @@ function normalizeKegiatan(k){
   k.id=safeId(k.id);
   k.judul=str(k.judul).trim()||"Kegiatan tanpa judul";
   delete k.excelId; /* ID manual lama diabaikan */
+  delete k.rdn; delete k.nomorRDN; delete k.nomorLaporan; /* nomor RDN turunan output, tidak disimpan */
   k.nomor=(Number(k.nomor)>0&&isFinite(Number(k.nomor)))?Math.floor(Number(k.nomor)):0;
   if(!validISODate(k.tglMulai)) k.tglMulai=todayISO();
   if(!validISODate(k.tglSelesai)||k.tglSelesai<k.tglMulai) k.tglSelesai=k.tglMulai;
@@ -1593,10 +1623,15 @@ function hitungRekap(k){
     return {tanggal:tgl,rencana:rencana,aktivitas:akt,evaluasi:ev,harian:harian,menit:menit,lengkap:lengkap};
   });
   var totalMenit=k.aktivitas.reduce(function(s,a){return s+durasiMenit(a.jamMulai,a.jamSelesai,a.selesaiHariBerikutnya);},0);
-  var perKategori=KATEGORI.map(function(kat){
-    var list=k.aktivitas.filter(function(a){return a.kategori===kat;});
-    return {kategori:kat,jumlah:list.length,menit:list.reduce(function(s,a){return s+durasiMenit(a.jamMulai,a.jamSelesai,a.selesaiHariBerikutnya);},0)};
-  }).filter(function(x){return x.jumlah>0;}).sort(function(a,b){return b.menit-a.menit;});
+  var katMap={};
+  k.aktivitas.forEach(function(a){
+    var kat=str(a.kategori).trim()||"Lainnya";
+    if(!katMap[kat]) katMap[kat]={kategori:kat,jumlah:0,menit:0};
+    katMap[kat].jumlah++;
+    katMap[kat].menit+=durasiMenit(a.jamMulai,a.jamSelesai,a.selesaiHariBerikutnya);
+  });
+  var perKategori=Object.keys(katMap).map(function(kat){return katMap[kat];})
+    .sort(function(a,b){return b.menit-a.menit;});
   var hariRencana=perTanggal.filter(function(d){return d.rencana.length>0;}).length;
   var hariTerealisasi=perTanggal.filter(function(d){return d.rencana.length>0&&d.aktivitas.length>0;}).length;
   var tercapai=k.evaluasi.filter(function(e){return e.status==="Tercapai";}).length;
@@ -1653,7 +1688,7 @@ function segarkanHitunganBiaya(){
   if(warn) warn.style.display=sisa<0?"block":"none";
 }
 function viewBiaya(){
-  var html='<h2 class="view-title">Biaya</h2><p class="view-sub">Realisasi penggunaan biaya kegiatan aktif: dana diterima, rincian penggunaan, total, dan sisa dana. Muncul sebagai bagian 6 di laporan bila ada dana/rincian.</p>';
+  var html='<h2 class="view-title">Biaya</h2><p class="view-sub">Realisasi penggunaan biaya kegiatan aktif: dana diterima, rincian penggunaan, total, dan sisa dana. Muncul sebagai bagian 06 di laporan versi 4 bila ada dana/rincian.</p>';
   html+=kegiatanPicker();
   var k=activeKegiatan();
   if(!k) return html+noKegiatan();
@@ -1768,8 +1803,8 @@ function viewEkspor(){
   html+='<div class="card"><h3>📤 Ekspor — '+esc(idKegiatan(k)+" · "+k.judul)+'</h3>'+
     '<p class="small muted" style="margin-bottom:14px">'+k.rencana.length+' rencana · '+k.aktivitas.length+' aktivitas · '+jmlFoto+' foto · '+k.evaluasi.length+' evaluasi harian'+(hitungBiaya(k).ada?' · biaya '+fmtRupiah(hitungBiaya(k).total)+' dari '+fmtRupiah(hitungBiaya(k).dana):"")+'</p>'+
     '<div class="export-grid">'+
-      exportCard("📄","Laporan PDF","Laporan resmi A4 format Formal Kop Hijau: kop hijau aksen emas, angka kunci, tabel rencana/realisasi/evaluasi dengan dokumentasi foto berketerangan gambar di kolom Tindak Lanjut / Dokumentasi, kesimpulan, realisasi penggunaan biaya (bila ada), dan tanda tangan.",'<button class="btn btn-primary btn-block" data-action="export-pdf" type="button">Unduh PDF</button>')+
-      exportCard("📝","Laporan Word","Dokumen .docx (Office 2021) format Formal Kop Hijau yang sama, bisa diedit lagi di Microsoft Word / LibreOffice.",'<button class="btn btn-primary btn-block" data-action="export-word" type="button">Unduh Word</button>')+
+      exportCard("📄","Laporan PDF","Laporan landscape A4 desain versi 4: kop PT Tazar Guna Mandiri | Daily Report | nomor RDN, identitas, rekap rencana-realisasi, distribusi waktu, rincian aktivitas dengan dokumentasi foto per aktivitas, evaluasi, biaya (bila ada), dan pengesahan.",'<button class="btn btn-primary btn-block" data-action="export-pdf" type="button">Unduh PDF</button>')+
+      exportCard("📝","Laporan Word","Dokumen .docx (Office 2021) landscape A4 desain versi 4 yang sama, bisa diedit lagi di Microsoft Word / LibreOffice.",'<button class="btn btn-primary btn-block" data-action="export-word" type="button">Unduh Word</button>')+
       exportCard("📗","Laporan Excel","Workbook .xlsx (Office 2021) 6 sheet: Laporan, Rencana Harian, Realisasi, Evaluasi Harian dengan foto dokumentasi tertanam di kolom Tindak Lanjut / Dokumentasi, Rekap, dan Biaya. Tabel bisa difilter dan diedit di Excel.",'<button class="btn btn-primary btn-block" data-action="export-excel" type="button">Unduh Excel</button>')+
       exportCard("🧾","JSON Hasil Kegiatan / Backup","Data terstruktur satu kegiatan (identitas + ID Kegiatan, rencana, realisasi & target capaian harian, aktivitas, evaluasi, rekap) dilengkapi checksum. File ini bisa dipulihkan kembali lewat Pulihkan JSON di bawah / menu Lainnya.",'<button class="btn btn-primary btn-block" data-action="export-json" type="button">Unduh JSON Hasil Kegiatan</button>')+
       exportCard("🗜️","ZIP Laporan + Foto","Paket berisi laporan Word (.docx), laporan HTML, data JSON, dan semua foto aktivitas dalam folder foto/.",'<button class="btn btn-primary btn-block" data-action="export-zip" type="button">Unduh ZIP</button>')+
@@ -1787,95 +1822,128 @@ function viewEkspor(){
 function exportCard(ic,title,desc,btn){
   return '<div class="export-card"><div class="ic">'+ic+'</div><b>'+title+'</b><p>'+desc+'</p>'+btn+'</div>';
 }
-/* ================= OUTPUT LAPORAN — Desain A Formal Kop Hijau =================
-   Satu sumber gaya untuk pratinjau dan laporan.html di ZIP;
-   ekspor Word .docx (OOXML) di bawah membawa isi/kop/tabel yang sama. */
+/* ================= OUTPUT LAPORAN — Desain Versi 4 (RDN) =================
+   Landscape A4, sama untuk pratinjau, laporan.html di ZIP,
+   Word .docx, dan PDF. Satu model data laporanV4() dipakai
+   ketiga renderer agar isi tidak berbeda antar format. */
+function fmtTglSlash(iso){
+  if(!validISODate(iso)) return "—";
+  var q=iso.split("-");
+  return q[2]+"/"+q[1]+"/"+q[0];
+}
+function fmtDurasiJam(m){
+  m=Math.max(0,Math.round(Number(m)||0));
+  return Math.floor(m/60)+"j "+String(m%60).padStart(2,"0")+"m";
+}
+function pisahSaranAktivitas(a){
+  var kendala=[],tindak=[],lain=[];
+  str(a&&a.saran).split(/\n+/).forEach(function(ln){
+    var t=ln.trim(); if(!t) return;
+    if(/^kendala\s*:/i.test(t)) kendala.push(t.replace(/^kendala\s*:/i,"").trim());
+    else if(/^tindak lanjut\s*:/i.test(t)) tindak.push(t.replace(/^tindak lanjut\s*:/i,"").trim());
+    else lain.push(t);
+  });
+  return {kendala:kendala.join("\n"),tindakLanjut:tindak.concat(lain).join("\n")};
+}
+function laporanV4(k){
+  var r=hitungRekap(k);
+  var rdn=nomorRDN(k);
+  var aktUrut=(k.aktivitas||[]).slice().sort(function(a,b){
+    return a.tanggal===b.tanggal
+      ? String(a.jamMulai||"").localeCompare(String(b.jamMulai||""))
+      : byTgl(a,b);
+  });
+  var tglAkt={}; aktUrut.forEach(function(a){ tglAkt[a.tanggal]=1; });
+  var hariTercatat=Object.keys(tglAkt).length;
+  if(!hariTercatat){
+    var tglLain={};
+    (k.rencana||[]).forEach(function(x){ tglLain[x.tanggal]=1; });
+    (k.evaluasi||[]).forEach(function(x){ tglLain[x.tanggal]=1; });
+    hariTercatat=Object.keys(tglLain).length;
+  }
+  var jmlFoto=aktUrut.filter(function(a){return a.foto||a.fotoAda;}).length;
+  var ringkasan=hariTercatat+" hari tercatat | "+aktUrut.length+" aktivitas | "
+    +fmtDurasiJam(r.totalMenit)+" | "+jmlFoto+" foto";
+  var wilayahDivisi=[k.wilayah,k.divisi].filter(Boolean).join("/ ");
+  var identitas=[
+    ["Wilayah / divisi",wilayahDivisi||"-"],
+    ["Penanggung jawab",k.pj||"-"],
+    ["Tim",k.tim||"-"],
+    ["Tujuan",k.tujuan||"-"],
+    ["Ringkasan",ringkasan]
+  ];
+  /* 02 rekap per tanggal rencana */
+  var tglRencana={};
+  (k.rencana||[]).forEach(function(x){ (tglRencana[x.tanggal]=tglRencana[x.tanggal]||[]).push(x); });
+  var rekapRows=Object.keys(tglRencana).sort().map(function(tgl){
+    var akt=aktUrut.filter(function(a){return a.tanggal===tgl;});
+    var harian=(k.realisasiHarian||[]).filter(function(x){return x.tanggal===tgl;})[0];
+    var ev=(k.evaluasi||[]).filter(function(x){return x.tanggal===tgl;})[0];
+    var realisasi=(harian&&harian.topik)?harian.topik
+      : akt.map(function(a){return a.judul;}).filter(Boolean).join("; ");
+    var status;
+    if(ev) status={"Tercapai":"Terlaksana","Sebagian":"Sebagian","Belum Tercapai":"Belum terlaksana"}[ev.status]||ev.status;
+    else status=akt.length?"Terlaksana":"Belum terlaksana";
+    return {tanggal:tgl,
+      rencana:tglRencana[tgl].map(function(x){return x.rencana;}).filter(Boolean).join("; ")||"-",
+      realisasi:realisasi||"-",status:status};
+  });
+  /* 03 distribusi waktu, kategori 0 menit disembunyikan */
+  var distribusi=r.perKategori.filter(function(x){return x.menit>0;}).map(function(x){
+    var pct=r.totalMenit?x.menit/r.totalMenit*100:0;
+    return {kategori:x.kategori,menit:x.menit,persen:pct,
+      persenTeks:pct.toFixed(1)+"%"};
+  });
+  /* 04 rincian aktivitas + dokumentasi per aktivitas */
+  var noFoto=0;
+  var aktivitasRows=aktUrut.map(function(a){
+    var pisah=pisahSaranAktivitas(a);
+    var adaFoto=!!safeFoto(a.foto);
+    return {a:a,menit:durasiMenit(a.jamMulai,a.jamSelesai,a.selesaiHariBerikutnya),
+      hasil:a.hasil||"-",kendala:pisah.kendala||"-",
+      tindakLanjut:pisah.tindakLanjut||a.kesimpulan||"-",
+      foto:adaFoto?a.foto:null,noFoto:adaFoto?++noFoto:0,
+      keterangan:adaFoto?keteranganGambar(a):""};
+  });
+  var evaluasiRows=(k.evaluasi||[]).slice().sort(byTgl).map(function(e){
+    return {tanggal:e.tanggal,kesimpulan:e.catatan||"-",
+      kendala:e.kendala||"-",tindakLanjut:e.tindakLanjut||"-"};
+  });
+  var biayaAda=hitungBiaya(k).ada;
+  var u=null;
+  try{ u=currentUser(); }catch(e){}
+  var namaPelapor=(u&&u.nama&&u.nama!=="Admin Daily Report")?u.nama:(k.pj||k.tim||"-");
+  var jabatanPelapor=(u&&u.jabatan&&u.jabatan!=="Admin")?u.jabatan:(k.divisi||"");
+  return {rdn:rdn,r:r,ringkasan:ringkasan,identitas:identitas,
+    rekapRows:rekapRows,distribusi:distribusi,aktivitasRows:aktivitasRows,
+    evaluasiRows:evaluasiRows,biayaAda:biayaAda,
+    noPengesahan:biayaAda?"07":"06",
+    namaPelapor:namaPelapor,jabatanPelapor:jabatanPelapor,
+    judulTanggal:"DAILY REPORT - "+fmtTglSlash(k.tglMulai)
+      +(k.tglSelesai&&k.tglSelesai!==k.tglMulai?" - "+fmtTglSlash(k.tglSelesai):"")};
+}
 var REPORT_CSS =
-".rpt{background:#ffffff;color:#1c2419;font-family:'Public Sans',Calibri,'Segoe UI',Arial,sans-serif;font-size:14px;line-height:1.55;text-align:left}"+
-".rpt table{border-collapse:collapse;width:100%}"+
-".rpt-kop{background:linear-gradient(120deg,#0e3a22 0%,#14532d 58%,#1d6a3e 100%);color:#f2f6ee;border-bottom:4px double #c19a3d}"+
-".rpt-kop td{padding:22px 26px;vertical-align:middle}"+
-".rpt-kop .leafcell{width:58px;padding-right:0;color:#f3d98b}"+
-".rpt-kop .org{font-family:'Archivo',Calibri,Arial,sans-serif;font-weight:800;letter-spacing:.06em;font-size:18px;text-transform:uppercase;line-height:1.25}"+
-".rpt-kop .tag{font-size:12.5px;opacity:.88;margin-top:2px}"+
-".rpt-kop .docno{text-align:right;font-size:12px;line-height:1.6;white-space:nowrap}"+
-".rpt-badge{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.16em;border:1.5px solid #f3d98b;color:#f3d98b;border-radius:4px;padding:2px 7px;margin-left:10px;vertical-align:middle}"+
-".rpt-body{padding:6px 34px 30px}"+
-".rpt-title{text-align:center;margin:28px 0 22px}"+
-".rpt-title .kicker{font-size:11px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:#8a6d1f;margin:0 0 7px}"+
-".rpt-title h1{font-family:'Newsreader',Georgia,'Times New Roman',serif;font-weight:700;font-size:30px;line-height:1.16;color:#123c24;margin:0}"+
-".rpt-title .subtitle{color:#4c5a47;font-size:14px;margin:9px 0 0}"+
-".rpt-ident{border:1.5px solid #b9c8ae;background:#f6f9f2}"+
-".rpt-ident td{padding:7px 12px;font-size:13px;vertical-align:top}"+
-".rpt-ident td.dt{font-weight:700;color:#14532d;width:17%}"+
-".rpt-ident td.dd{width:33%}"+
-".rpt-kpi{margin-top:22px;border-top:2.5px solid #14532d;border-bottom:1px solid #cdd8c4}"+
-".rpt-kpi td{text-align:center;padding:14px 8px 13px;vertical-align:top;width:25%}"+
-".rpt-kpi td+td{border-left:1px solid #dfe7d6}"+
-".rpt-kpi .num{font-family:'Archivo',Calibri,Arial,sans-serif;font-weight:800;font-size:26px;line-height:1.05;color:#14532d}"+
-".rpt-kpi .lbl{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;font-weight:600;color:#5d6b58;margin-top:5px;line-height:1.4}"+
-".rpt-sec{margin-top:28px}"+
-".rpt-sec h2{font-family:'Newsreader',Georgia,'Times New Roman',serif;font-size:19px;color:#123c24;border-bottom:2px solid #c19a3d;padding-bottom:5px;margin:0 0 12px}"+
-".rpt-sec p{margin:0 0 10px;font-size:13.5px;line-height:1.65}"+
-".rpt-day{font-weight:700;color:#14532d;font-size:13.5px;margin:16px 0 8px}"+
-".rpt-data{table-layout:fixed}"+
-".rpt-data th,.rpt-data td{overflow-wrap:break-word}"+
-".rpt-data th{background:#14532d;color:#ffffff;font-size:11px;letter-spacing:.05em;text-transform:uppercase;text-align:left;padding:9px 10px}"+
-".rpt-data td{padding:8px 10px;border-bottom:1px solid #e2e8da;font-size:13px;vertical-align:top;line-height:1.5}"+
-".rpt-data tr.even td{background:#f6f9f2}"+
-".rpt-pill{display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:99px;white-space:nowrap}"+
-".rpt-pill.ok{background:#e0f0e2;color:#175c2e}.rpt-pill.warn{background:#fdf0d3;color:#7a5605}.rpt-pill.attn{background:#fbe3dc;color:#8c3418}"+
-".rpt-follow{margin:0;padding-left:1.4em;font-size:13.5px;line-height:1.65}"+
-".rpt-follow li{margin-bottom:6px}"+
-".rpt-sign{margin-top:34px}"+
-".rpt-sign td{width:50%;vertical-align:top;padding-right:34px;font-size:13.5px}"+
-".rpt-sign .place{margin-bottom:2px}.rpt-sign .role{font-weight:600}"+
-".rpt-sign .space{height:66px}"+
-".rpt-sign .name{border-top:1.5px solid #43503e;padding-top:6px;font-weight:700}"+
-".rpt-sign .sub{font-size:12px;color:#5d6b58}"+
-".rpt-lamp figure{margin:0 0 22px}"+
-".rpt-lamp img{width:100%;display:block;border:1px solid #cdd8c4;padding:5px;background:#ffffff;box-sizing:border-box}"+
-".rpt-lamp figcaption{font-size:12.5px;line-height:1.55;margin-top:8px;color:#3c4738}"+
-".rpt-doc{margin:8px 0 14px}.rpt-doc-foto{width:100%;display:block;border:1px solid #cdd8c4;padding:4px;background:#ffffff;box-sizing:border-box}"+
-".rpt-doc figcaption{font-size:12px;line-height:1.55;margin-top:6px;color:#3c4738}"+
-".rpt-doc-meta{color:#5d6b58;font-size:11.5px}.rpt-doc-judul{margin-top:10px;border-top:1px dashed #cdd8c4;padding-top:8px}"+
-".rpt-foot{margin-top:32px;border-top:1px solid #dfe4da}"+
-".rpt-foot td{padding-top:10px;font-size:11px;color:#75816f;vertical-align:top}"+
-".rpt-foot td.r{text-align:right}"+
-"@media (max-width:640px){"+
-".rpt-body{padding:4px 16px 24px}"+
-".rpt-kop,.rpt-kop tbody,.rpt-kop tr{display:block}.rpt-kop td{display:block;padding:3px 16px}.rpt-kop .leafcell{float:left;width:46px;padding:16px 0 0 16px}.rpt-kop td:nth-child(2){padding-top:16px;padding-left:62px}.rpt-kop .org{font-size:14.5px}.rpt-kop .tag{font-size:11px}.rpt-kop .docno{font-size:10.5px;text-align:left;padding:6px 16px 15px 62px;clear:both}"+
-".rpt-title h1{font-size:23px}.rpt-title{margin:22px 0 18px}"+
-".rpt-ident,.rpt-ident tbody,.rpt-ident tr{display:block}.rpt-ident td{display:block;width:auto;padding:2px 14px}.rpt-ident td.dt,.rpt-ident td.dd{width:auto}.rpt-ident td.dt{padding-top:10px}.rpt-ident td.dd{padding-bottom:4px}"+
-".rpt-kpi .num{font-size:18px}.rpt-kpi .lbl{font-size:9px}.rpt-kpi td{padding:11px 4px 10px}"+
-".rpt-data th{font-size:9px;letter-spacing:.02em;padding:7px 6px;overflow-wrap:anywhere}.rpt-data td{font-size:11.5px;padding:7px 6px}"+
-".rpt-sign td{padding-right:16px}.rpt-sign .space{height:48px}"+
-".rpt-pill{white-space:normal;padding:2px 6px;font-size:10px}}";
-var LEAF_SVG = '<svg width="40" height="40" viewBox="0 0 48 48" fill="none" aria-hidden="true">'
-  + '<path d="M24 42c0-10 0-20 0-30" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'
-  + '<path d="M24 14C18 8 11 6 4 8c2 7 7 12 14 13" fill="currentColor" opacity=".85"/>'
-  + '<path d="M24 14c6-6 13-8 20-6-2 7-7 12-14 13" fill="currentColor" opacity=".6"/>'
-  + '<path d="M24 24c-6-4-12-5-18-3 2 6 7 10 13 11" fill="currentColor" opacity=".6"/>'
-  + '<path d="M24 24c6-4 12-5 18-3-2 6-7 10-13 11" fill="currentColor" opacity=".85"/></svg>';
-function docNo(k){ return idKegiatan(k); }
+"@page{size:A4 landscape;margin:12mm}"+
+".rpt{background:#ffffff;color:#16303d;font-family:Arial,Calibri,Helvetica,sans-serif;font-size:13px;line-height:1.5;text-align:left;width:297mm;max-width:none;padding:12mm 14mm;box-sizing:border-box}"+
+".rpt-kop{font-size:13px;margin-bottom:6px}"+
+".rpt h1{font-size:27px;margin:0 0 4px;color:#14425e;letter-spacing:.2px;line-height:1.15}"+
+".rpt-sub{font-size:19px;font-weight:700;color:#14425e;margin-bottom:14px}"+
+".rpt h2{font-size:17px;margin:18px 0 7px;color:#14425e}"+
+".rpt table{border-collapse:collapse;width:100%;table-layout:fixed}"+
+".rpt th{background:#0e3448;color:#ffffff;text-align:left;padding:7px 9px;border:1px solid #0e3448;font-size:13px}"+
+".rpt td{padding:7px 9px;border:1px solid #9db3bd;vertical-align:top;font-size:13px;overflow-wrap:break-word}"+
+".rpt tr.alt td{background:#eef3f6}"+
+".rpt .bar{height:14px;background:#0e7c86}"+
+".rpt .num{text-align:right}"+
+".rpt tr.total td{font-weight:700;background:#e4eef2}"+
+".rpt figure{margin:0}.rpt figure img{width:100%;display:block;border:1px solid #9db3bd;box-sizing:border-box}"+
+".rpt figcaption{font-size:12px;margin-top:5px}"+
+".rpt-sign{display:flex;justify-content:space-between;margin-top:22px;font-size:13px}"+
+".rpt-sign>div{width:260px}.rpt-sign .space{height:64px}"+
+".rpt-foot{display:flex;justify-content:space-between;font-size:11px;color:#5b7684;border-top:1px solid #c8d6dd;margin-top:22px;padding-top:6px}"+
+".rpt .kosong{color:#5b7684;font-size:13px;margin:4px 0 10px}";
+function docNo(k){ return nomorRDN(k); }
 function isContoh(k){ return /contoh/i.test(k.judul||"")||/contoh|fiktif/i.test(k.perusahaan||""); }
-function statusPillRpt(s){
-  var cls = s==="Tercapai"?"ok":(s==="Sebagian"?"warn":"attn");
-  return '<span class="rpt-pill '+cls+'">'+esc(s)+'</span>';
-}
-function kesimpulanItems(k){
-  var items=[];
-  k.aktivitas.slice().sort(byTgl).forEach(function(a){
-    if(a.kesimpulan) items.push("<b>"+esc(a.judul)+":</b> "+esc(a.kesimpulan));
-  });
-  k.evaluasi.slice().sort(byTgl).forEach(function(e){
-    if(e.tindakLanjut) items.push("<b>Tindak lanjut "+esc(fmtTglSingkat(e.tanggal))+":</b> "+esc(e.tindakLanjut));
-  });
-  if(!items.length) k.aktivitas.forEach(function(a){
-    if(a.saran) items.push("<b>"+esc(a.judul)+":</b> "+esc(a.saran));
-  });
-  return items;
-}
 function keteranganGambar(a){
   return str(a&&a.keteranganFoto).trim()||str(a&&a.hasil).trim()||"—";
 }
@@ -1883,11 +1951,7 @@ function metaFoto(a){
   var jam=[a.jamMulai,a.jamSelesai].filter(Boolean).join("–");
   return [jam,a.lokasi,picAktualOf(a)?"PIC: "+picAktualOf(a):""].filter(Boolean).join(" · ");
 }
-/* Foto dokumentasi untuk tabel Evaluasi Harian: dikelompokkan per
-   tanggal evaluasi (urut tanggal evaluasi, lalu jam mulai) dengan
-   penomoran Foto 1, 2, ... berurutan global. Foto aktivitas yang
-   tanggalnya tidak punya baris evaluasi dikumpulkan sebagai yatim
-   agar tetap tampil di laporan (sub-bagian tersendiri). */
+/* Foto dokumentasi per tanggal evaluasi — dipakai sheet Excel. */
 function dokumentasiEvaluasi(k){
   var tglEval={};
   (k.evaluasi||[]).forEach(function(e){ tglEval[e.tanggal]=1; });
@@ -1909,176 +1973,101 @@ function dokumentasiEvaluasi(k){
   return {perTanggal:perTanggal,yatim:yatim};
 }
 function reportHTML(k,standalone){
-  var r=hitungRekap(k);
-  var org=k.perusahaan||"Tim Agronomi";
-  var tag=[k.divisi||"Perkebunan Kelapa Sawit",k.wilayah].filter(Boolean).join(" · ");
-  var h="";
-  if(standalone){
-    h+='<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Daily Report — '+esc(k.judul)+'</title>'
-      +'<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
-      +'<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Newsreader:opsz,wght@6..72,600;6..72,700&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">'
-      +'<style>body{margin:0;background:#e8ebe6}.rpt{max-width:820px;margin:0 auto;box-shadow:0 10px 34px rgba(20,50,30,.18)}</style></head><body>';
-  }
-  h+='<div class="rpt"><style>'+REPORT_CSS+'</style>';
-  /* kop hijau aksen emas */
-  h+='<table class="rpt-kop" bgcolor="#14532d"><tr>'
-    +'<td class="leafcell">'+LEAF_SVG+'</td>'
-    +'<td><div class="org">'+esc(org)+(isContoh(k)?'<span class="rpt-badge">CONTOH</span>':"")+'</div>'
-    +'<div class="tag">'+esc(tag)+'</div></td>'
-    +'<td class="docno">No. '+docNo(k)+'<br>'+esc(fmtTgl(todayISO()))+'</td>'
-    +'</tr></table>';
-  h+='<div class="rpt-body">';
-  /* judul serif */
-  h+='<div class="rpt-title"><p class="kicker">Daily Report · Laporan Harian</p>'
-    +'<h1>'+esc(k.judul)+'</h1>'
-    +'<p class="subtitle">'+esc([k.jenis,fmtTglSingkat(k.tglMulai)+" – "+fmtTglSingkat(k.tglSelesai),k.wilayah].filter(Boolean).join(" · "))+'</p></div>';
-  /* identitas dua kolom */
-  var ident=[
-    ["Tanggal kegiatan",fmtTglSingkat(k.tglMulai)+" – "+fmtTglSingkat(k.tglSelesai)],
-    ["Jenis kegiatan",k.jenis||"—"],
-    ["Wilayah",k.wilayah||"—"],
-    ["Perusahaan / kebun",k.perusahaan||"—"],
-    ["Divisi",k.divisi||"—"],
-    ["Penanggung jawab",k.pj||"—"],
-    ["Tim pelaksana",k.tim||"—"],
-    ["Status",k.status+(k.mulaiAt?" · mulai "+k.mulaiAt:"")+(k.selesaiAt?" · selesai "+k.selesaiAt:"")]
-  ];
-  ident.push(["ID Kegiatan",idKegiatan(k)]);
-  h+='<table class="rpt-ident">';
-  for(var i=0;i<ident.length;i+=2){
-    h+='<tr><td class="dt">'+esc(ident[i][0])+'</td><td class="dd">'+esc(ident[i][1])+'</td>'
-      +(ident[i+1]?'<td class="dt">'+esc(ident[i+1][0])+'</td><td class="dd">'+esc(ident[i+1][1])+'</td>':'<td class="dt"></td><td class="dd"></td>')
-      +'</tr>';
-  }
-  if(k.tujuan) h+='<tr><td class="dt">Tujuan</td><td class="dd" colspan="3">'+esc(k.tujuan)+'</td></tr>';
-  h+='</table>';
-  /* angka kunci */
-  var kpi=[
-    [r.pctRealisasi+"%","Hari rencana terealisasi ("+r.hariTerealisasi+"/"+r.hariRencana+")"],
-    [r.skorEval+"%","Skor ketercapaian evaluasi"],
-    [String(k.aktivitas.length),"Aktivitas tercatat"],
-    [fmtDurasi(r.totalMenit),"Total waktu aktivitas"]
-  ];
-  h+='<table class="rpt-kpi"><tr>'+kpi.map(function(x){
-    return '<td><div class="num"'+(x[0].length>8?' style="font-size:20px"':"")+'>'+esc(x[0])+'</div><div class="lbl">'+esc(x[1])+'</div></td>';
-  }).join("")+'</tr></table>';
-
-  function dataTable(cols,rows,widths){
-    if(!rows.length) return "";
-    return '<table class="rpt-data">'
-      +(widths?'<colgroup>'+widths.map(function(w){return '<col style="width:'+w+'%">';}).join("")+'</colgroup>':"")
+  var d=laporanV4(k);
+  function tabel(cols,widths,rows){
+    return '<table><colgroup>'+widths.map(function(w){
+        return '<col style="width:'+w+'%">';}).join("")+'</colgroup>'
       +'<thead><tr>'+cols.map(function(c){return '<th>'+c+'</th>';}).join("")+'</tr></thead><tbody>'
       +rows.map(function(row,ri){
-        return '<tr'+(ri%2?' class="even"':"")+'>'+row.map(function(c){return '<td>'+c+'</td>';}).join("")+'</tr>';
+        return '<tr'+(ri%2===0?' class="alt"':"")+'>'
+          +row.map(function(c){return '<td>'+c+'</td>';}).join("")+'</tr>';
       }).join("")+'</tbody></table>';
   }
-  /* 1 rencana */
-  h+='<section class="rpt-sec"><h2>1. Rencana Harian</h2>';
-  if(k.rencana.length){
-    h+=dataTable(["Tanggal","Rencana","Target","PIC"],
-      k.rencana.slice().sort(byTgl).map(function(x){
-        return [esc(fmtTglSingkat(x.tanggal)),esc(x.rencana)+(x.lokasi?"<br>📍 "+esc(x.lokasi):""),esc(x.target||"—"),esc(x.pic||"—")];
+  var h="";
+  if(standalone){
+    h+='<!doctype html><html lang="id"><head><meta charset="utf-8"><title>'
+      +esc(d.rdn)+" — "+esc(k.judul)+'</title>'
+      +'<style>body{margin:0;background:#dfe6ea}.rpt{margin:14px auto;box-shadow:0 2px 14px rgba(0,0,0,.18)}'
+      +'@media print{body{background:#fff}.rpt{margin:0;box-shadow:none;width:auto}}</style></head><body>';
+  }
+  h+='<div class="rpt"><style>'+REPORT_CSS+'</style>';
+  h+='<div class="rpt-kop">PT Tazar Guna Mandiri | Daily Report | '+esc(d.rdn)+'</div>';
+  h+='<h1>'+esc(d.judulTanggal)+'</h1>';
+  h+='<div class="rpt-sub">'+esc(k.judul)+'</div>';
+  /* 01 identitas */
+  h+='<h2>01. Identitas kegiatan</h2>';
+  h+=tabel(["Parameter","Keterangan"],[55,45],
+    d.identitas.map(function(row){return [esc(row[0]),esc(row[1])];}));
+  /* 02 rekap */
+  h+='<h2>02. Rekap rencana dan realisasi harian</h2>';
+  if(d.rekapRows.length){
+    h+=tabel(["Tanggal","Rencana awal","Realisasi","Status pelaksanaan"],[16,30,30,24],
+      d.rekapRows.map(function(row){
+        return [esc(fmtTglSlash(row.tanggal)),esc(row.rencana),esc(row.realisasi),esc(row.status)];
       }));
-  }else h+='<p>Belum ada rencana harian.</p>';
-  h+='</section>';
-  /* 2 realisasi */
-  h+='<section class="rpt-sec"><h2>2. Realisasi Kegiatan</h2>';
-  if(k.aktivitas.length||(k.realisasiHarian||[]).length){
-    var byDate={};
-    k.aktivitas.forEach(function(a){(byDate[a.tanggal]=byDate[a.tanggal]||[]).push(a);});
-    (k.realisasiHarian||[]).forEach(function(hh){ if(!byDate[hh.tanggal]) byDate[hh.tanggal]=[]; });
-    Object.keys(byDate).sort().forEach(function(tgl){
-      h+='<p class="rpt-day">'+esc(fmtTgl(tgl))+'</p>';
-      var harian=(k.realisasiHarian||[]).filter(function(x){return x.tanggal===tgl;})[0];
-      if(harian&&(harian.topik||harian.targetCapaian))
-        h+='<p>'+(harian.topik?'<b>Realisasi harian:</b> '+esc(harian.topik)+" ":"")+
-          (harian.targetCapaian?'<b>Target capaian:</b> '+esc(harian.targetCapaian):"")+'</p>';
-      h+=dataTable(["Jam","Kegiatan","Hasil / Temuan","Kesimpulan /<br>Saran"],
-        byDate[tgl].slice().sort(function(a,b){return (a.jamMulai||"")<(b.jamMulai||"")?-1:1;}).map(function(a){
-          return [esc(a.jamMulai)+"–"+esc(a.jamSelesai)+(a.selesaiHariBerikutnya?" (+1 hari)":"")+"<br>("+esc(fmtDurasi(durasiMenit(a.jamMulai,a.jamSelesai,a.selesaiHariBerikutnya)))+")",
-            "<b>"+esc(a.judul)+"</b><br>"+esc(a.kategori)
-              +(rencanaLabel(k,a)?"<br>Rencana terkait: "+esc(rencanaLabel(k,a))+(a.rencanaTuntas?" ✓ tuntas":""):"")
-              +(a.targetCapaian?"<br>Target capaian: "+esc(a.targetCapaian):"")
-              +(a.lokasi?"<br>📍 "+esc(a.lokasi):"")+(picAktualOf(a)?"<br>PIC aktual: "+esc(picAktualOf(a)):""),
-            esc(a.hasil||"—"),
-            esc(a.kesimpulan||"—")+(a.saran?"<br><i>Saran: "+esc(a.saran)+"</i>":"")];
-        }));
-    });
-  }else h+='<p>Belum ada aktivitas terealisasi.</p>';
-  h+='</section>';
-  /* 3 evaluasi: tindak lanjut + dokumentasi foto per tanggal */
-  h+='<section class="rpt-sec"><h2>3. Evaluasi Harian</h2>';
-  var dokEval=dokumentasiEvaluasi(k);
-  function fotoHTML(d){
-    var a=d.a;
-    return '<figure class="rpt-doc"><img class="rpt-doc-foto" src="'+safeFoto(a.foto)+'" alt="Foto '+d.no+' — '+esc(a.judul)+'">'
-      +'<figcaption><strong>Foto '+d.no+' — '+esc(a.judul)+'.</strong><br>'
-      +'<b>Keterangan gambar:</b> '+esc(keteranganGambar(a))
-      +(metaFoto(a)?'<br><span class="rpt-doc-meta">'+esc(metaFoto(a))+'</span>':"")
-      +'</figcaption></figure>';
-  }
-  if(k.evaluasi.length){
-    h+=dataTable(["Tanggal","Status","Catatan","Kendala","Tindak Lanjut / Dokumentasi"],
-      k.evaluasi.slice().sort(byTgl).map(function(e){
-        var docs=dokEval.perTanggal[e.tanggal]||[];
-        return [esc(fmtTglSingkat(e.tanggal)),statusPillRpt(e.status),esc(e.catatan||"—"),esc(e.kendala||"—"),
-          '<b>Tindak lanjut:</b> '+esc(e.tindakLanjut||"—")
-          +'<div class="rpt-doc-judul"><b>Dokumentasi:</b>'+(docs.length?"":" —")+'</div>'
-          +docs.map(fotoHTML).join("")];
-      }),[11,12,19,17,41]);
-  }else h+='<p>Belum ada evaluasi harian.</p>';
-  if(dokEval.yatim.length){
-    h+='<p class="rpt-day">Dokumentasi kegiatan tanpa evaluasi</p>'
-      +dokEval.yatim.map(fotoHTML).join("");
-  }
-  h+='</section>';
-  /* 4 rekap */
-  h+='<section class="rpt-sec"><h2>4. Rekap</h2>'
-    +'<p>Rencana vs realisasi: <b>'+k.rencana.length+' rencana</b> · <b>'+k.aktivitas.length+' aktivitas</b> · '
-    +r.hariTerealisasi+'/'+r.hariRencana+' hari rencana terealisasi (<b>'+r.pctRealisasi+'%</b>). '
-    +'Ketercapaian evaluasi: '+r.tercapai+' hari tercapai, '+r.sebagian+' hari sebagian (skor <b>'+r.skorEval+'%</b>). '
-    +'Kelengkapan harian: '+r.hariLengkap+'/'+r.perTanggal.length+' hari ('+r.pctLengkap+'%). '
-    +'Rencana terkait ditandai tuntas: '+r.rencanaTuntas+'/'+k.rencana.length+' rencana.</p>';
-  if(r.perKategori.length){
-    h+=dataTable(["Kategori","Aktivitas","Waktu","Porsi"],
-      r.perKategori.map(function(x){
-        return [esc(x.kategori),String(x.jumlah),esc(fmtDurasi(x.menit)),
-          (r.totalMenit?Math.round(x.menit/r.totalMenit*100):0)+"%"];
+  }else h+='<p class="kosong">Belum ada rencana harian.</p>';
+  /* 03 distribusi waktu */
+  h+='<h2>03. Distribusi waktu kegiatan</h2>';
+  if(d.distribusi.length){
+    h+=tabel(["Kategori","Durasi","Persentase","Distribusi"],[30,16,16,38],
+      d.distribusi.map(function(x){
+        return [esc(x.kategori),esc(fmtDurasiJam(x.menit)),esc(x.persenTeks),
+          '<div class="bar" style="width:'+Math.max(1,Math.round(x.persen))+'%"></div>'];
       }));
+  }else h+='<p class="kosong">Belum ada aktivitas berdurasi.</p>';
+  /* 04 rincian aktivitas */
+  h+='<h2>04. Rincian aktivitas</h2>';
+  if(d.aktivitasRows.length){
+    h+=tabel(["Aktivitas","Hasil","Kendala","Tindak lanjut","Dokumentasi"],[20,22,14,17,27],
+      d.aktivitasRows.map(function(row){
+        var a=row.a;
+        var jam=[a.jamMulai,a.jamSelesai].filter(Boolean).join("–")
+          +(a.selesaiHariBerikutnya?" (+1 hari)":"");
+        var akt='<b>'+esc(a.judul||"-")+'</b><br>'+esc(fmtTglSlash(a.tanggal))
+          +' · '+esc(a.kategori||"-")
+          +(jam?'<br>'+esc(jam):"")+' · Durasi '+esc(fmtDurasiJam(row.menit))
+          +(a.lokasi?'<br>'+esc(a.lokasi):"")
+          +(picAktualOf(a)?'<br>PIC: '+esc(picAktualOf(a)):"");
+        var dok=row.foto
+          ? '<figure><img src="'+safeFoto(row.foto)+'" alt="Gambar '+row.noFoto+' — '+esc(a.judul)+'">'
+            +'<figcaption>Gambar '+row.noFoto+'. '+esc(row.keterangan)+'</figcaption></figure>'
+          : "-";
+        return [akt,esc(row.hasil),esc(row.kendala),esc(row.tindakLanjut),dok];
+      }));
+  }else h+='<p class="kosong">Belum ada aktivitas terealisasi.</p>';
+  /* 05 evaluasi */
+  h+='<h2>05. Evaluasi pelaksanaan</h2>';
+  if(d.evaluasiRows.length){
+    h+=tabel(["Tanggal","Kesimpulan","Kendala","Tindak lanjut"],[14,34,24,28],
+      d.evaluasiRows.map(function(row){
+        return [esc(fmtTglSlash(row.tanggal)),esc(row.kesimpulan),esc(row.kendala),esc(row.tindakLanjut)];
+      }));
+  }else h+='<p class="kosong">Belum ada evaluasi pelaksanaan.</p>';
+  /* 06 biaya bila ada */
+  if(d.biayaAda){
+    h+='<h2>06. Realisasi Penggunaan Biaya</h2>';
+    h+='<table><colgroup><col style="width:6%"><col style="width:38%">'
+      +'<col style="width:18%"><col style="width:38%"></colgroup>'
+      +'<thead><tr><th>No.</th><th>Uraian</th><th class="num">Nominal (Rp)</th><th>Keterangan</th></tr></thead><tbody>'
+      +biayaBarisLaporan(k).map(function(row,ri){
+        var bold=row[4], total=row[1]==="Total penggunaan dana";
+        return '<tr class="'+(total?"total":(ri%2===0?"alt":""))+'">'
+          +'<td>'+(bold?"<b>":"")+esc(row[0])+(bold?"</b>":"")+'</td>'
+          +'<td>'+(bold?"<b>":"")+esc(row[1])+(bold?"</b>":"")+'</td>'
+          +'<td class="num"'+(typeof row[2]==="number"&&row[2]<0?' style="color:#b3261e"':"")+'>'
+          +(bold?"<b>":"")+(row[2]===""?"":fmtAngka(row[2]))+(bold?"</b>":"")+'</td>'
+          +'<td>'+esc(row[3]||"")+'</td></tr>';
+      }).join("")+'</tbody></table>';
   }
-  h+='</section>';
-  /* 5 kesimpulan & tindak lanjut */
-  var items=kesimpulanItems(k);
-  h+='<section class="rpt-sec"><h2>5. Kesimpulan &amp; Tindak Lanjut</h2>';
-  if(items.length) h+='<ol class="rpt-follow">'+items.map(function(x){return '<li>'+x+'</li>';}).join("")+'</ol>';
-  else h+='<p>Belum ada kesimpulan atau tindak lanjut tercatat.</p>';
-  h+='</section>';
-  /* 6 realisasi penggunaan biaya (hanya bila ada dana/rincian) */
-  if(hitungBiaya(k).ada){
-    h+='<section class="rpt-sec"><h2>6. Realisasi Penggunaan Biaya</h2>';
-    h+=dataTable(["No","Uraian","Nominal (Rp)","Keterangan"],
-      biayaBarisLaporan(k).map(function(row){
-        var bold=row[4];
-        return [(bold?"<b>":"")+esc(row[0])+(bold?"</b>":""),
-          (bold?"<b>":"")+esc(row[1])+(bold?"</b>":""),
-          '<span style="display:block;text-align:right'+
-            (typeof row[2]==="number"&&row[2]<0?";color:#b3261e":"")+'">'+
-            (bold?"<b>":"")+(row[2]===""?"":fmtAngka(row[2]))+(bold?"</b>":"")+"</span>",
-          esc(row[3]||"")];
-      }),[8,38,20,34]);
-    h+='</section>';
-  }
-  /* tanda tangan */
-  var place=[k.wilayah||k.perusahaan,fmtTglSingkat(todayISO())].filter(Boolean).join(", ");
-  h+='<table class="rpt-sign"><tr>'
-    +'<td><div class="place">'+esc(place)+'</div><div class="role">Dibuat oleh,</div><div class="space"></div>'
-    +'<div class="name">( '+esc(k.pj||"…………………………")+' )</div><div class="sub">'+esc(k.divisi||"Petugas lapangan")+'</div></td>'
-    +'<td><div class="place">&nbsp;</div><div class="role">Mengetahui,</div><div class="space"></div>'
-    +'<div class="name">( ………………………… )</div><div class="sub">'+esc(k.perusahaan||"")+'</div></td>'
-    +'</tr></table>';
-  h+='<table class="rpt-foot"><tr><td>Daily Report v'+APP_VERSION+' · No. '+docNo(k)+'</td>'
-    +'<td class="r">Dihasilkan '+esc(fmtTgl(todayISO()))+' '+nowTime()+' WIB</td></tr></table>';
-  h+='</div></div>';
+  /* pengesahan */
+  h+='<h2>'+d.noPengesahan+'. Pengesahan</h2>';
+  h+='<div class="rpt-sign"><div>Dibuat oleh,<div class="space"></div><b>'
+    +esc(d.namaPelapor)+'</b>'
+    +(d.jabatanPelapor?'<br>'+esc(d.jabatanPelapor):"")
+    +'</div><div>Mengetahui,<div class="space"></div><b>______________________</b></div></div>';
+  h+='<div class="rpt-foot"><span>Laporan final</span><span>'+esc(d.rdn)
+    +'</span><span>Halaman 1</span></div>';
+  h+='</div>';
   if(standalone) h+='</body></html>';
   return h;
 }
@@ -2282,8 +2271,7 @@ function mintaPPTNagisa(){
    Generator DOCX murni JS tanpa pustaka/CDN baru: paket OOXML
    ([Content_Types], rels, document, styles, numbering, footer,
    docProps, media foto) dizip dengan JSZip yang sudah ada.
-   Isi, kop Desain A Formal Kop Hijau, tabel, dan nama file sama
-   seperti ekspor Word lama; hanya formatnya kini .docx asli. */
+   Isi desain versi 4 landscape A4 sama dengan pratinjau/PDF. */
 function xesc(s){
   return String(s==null?"":s).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g,"")
     .replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c];});
@@ -2359,14 +2347,16 @@ function docxTable(widths,rows,o){
 }
 function docxDataTable(cols,rows){
   var head={header:true,cells:cols.map(function(c){
-    return {shd:"14532D",paras:[docxP([{t:c.t.toUpperCase(),b:true,sz:9,color:"FFFFFF",spacing:8}],{after:0,line:240})]};
+    return {shd:"0E3448",paras:[docxP([{t:c.t,b:true,sz:10,color:"FFFFFF"}],
+      {after:0,line:240,jc:c.jc})]};
   })};
   var body=rows.map(function(row,ri){
     return {cells:row.map(function(paras){
-      return {shd:ri%2?"F6F9F2":null,paras:paras};
+      return {shd:ri%2===0?"EEF3F6":null,paras:paras};
     })};
   });
-  return docxTable(cols.map(function(c){return c.w;}),[head].concat(body),{});
+  return docxTable(cols.map(function(c){return c.w;}),[head].concat(body),
+    {borders:{all:{color:"9DB3BD",sz:4}},marV:70,marH:130});
 }
 function docxSelP(runs){ return [docxP(runs,{after:0,line:260})]; }
 function docxUkuranGambar(dataUrl){
@@ -2417,209 +2407,119 @@ function docxGambarP(img,idx,maksW,maksH){
   return '<w:p><w:pPr><w:spacing w:before="0" w:after="120" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr><w:r>'+drawing+"</w:r></w:p>";
 }
 function docxSection(judul){
-  return docxP([{t:judul,b:true,sz:15,color:"123C24",font:"Georgia"}],
-    {style:"Heading1",before:18,after:8,keepNext:true,line:260,
-     borderBottom:{color:"C19A3D",sz:12,space:4}});
+  return docxP([{t:judul,b:true,sz:13,color:"14425E",font:"Arial"}],
+    {style:"Heading1",before:14,after:5,keepNext:true,line:260});
 }
 function buatDocxParts(k){
-  var r=hitungRekap(k);
-  var org=k.perusahaan||"Tim Agronomi";
-  var tag=[k.divisi||"Perkebunan Kelapa Sawit",k.wilayah].filter(Boolean).join(" · ");
-  var W=10206; /* lebar isi A4 margin 850 twips */
-  var fotos=k.aktivitas.filter(function(a){return safeFoto(a.foto);});
-  var media=fotos.map(function(a,idx){
-    var mime=(safeFoto(a.foto).match(/^data:image\/([a-z]+);/)||[])[1]||"jpeg";
+  var d=laporanV4(k);
+  /* lebar isi landscape A4: 16838 - margin 720 kiri - 720 kanan */
+  var W=15398;
+  var media=[], mediaById={};
+  d.aktivitasRows.forEach(function(row){
+    if(!row.foto) return;
+    var mime=(safeFoto(row.foto).match(/^data:image\/([a-z]+);/)||[])[1]||"jpeg";
     var ext=mime==="jpeg"?"jpg":mime;
-    var uk=docxUkuranGambar(a.foto);
-    return {a:a,rid:"rId"+(10+idx),file:"image"+(idx+1)+"."+ext,ext:ext,
-      base64:safeFoto(a.foto).split(",")[1]||"",w:uk.w,h:uk.h};
+    var uk=docxUkuranGambar(row.foto);
+    var m={a:row.a,rid:"rId"+(10+media.length),file:"image"+(media.length+1)+"."+ext,
+      ext:ext,base64:safeFoto(row.foto).split(",")[1]||"",w:uk.w,h:uk.h};
+    media.push(m); mediaById[row.a.id]=m;
   });
   var b="";
-  /* kop hijau aksen emas */
-  b+=docxTable([720,6186,3300],[{cantSplit:true,cells:[
-    {shd:"14532D",valign:"center",paras:[docxP([{t:"❦",sz:22,color:"F3D98B"}],{jc:"center",after:0,line:240})]},
-    {shd:"14532D",valign:"center",paras:[
-      docxP([{t:org.toUpperCase(),b:true,sz:15,color:"F2F6EE",spacing:12}]
-        .concat(isContoh(k)?[{t:"  [CONTOH]",b:true,sz:9,color:"F3D98B"}]:[]),{after:1,line:260}),
-      docxP([{t:tag,sz:10,color:"E1EBD8"}],{after:0,line:260})]},
-    {shd:"14532D",valign:"center",paras:[
-      docxP([{t:"No. "+docNo(k),sz:10,color:"F2F6EE"}],{jc:"right",after:1,line:260}),
-      docxP([{t:fmtTgl(todayISO()),sz:10,color:"F2F6EE"}],{jc:"right",after:0,line:260})]}
-  ]}],{borders:{bottom:{val:"double",sz:18,color:"C19A3D"}},marV:170,marH:170});
-  /* judul */
-  b+=docxP([{t:"DAILY REPORT · LAPORAN HARIAN",b:true,sz:9,color:"8A6D1F",spacing:44}],
-    {jc:"center",before:20,after:5,line:240});
-  b+=docxP([{t:k.judul,b:true,sz:25,color:"123C24",font:"Georgia"}],
-    {style:"Title",jc:"center",after:5,line:300});
-  b+=docxP([{t:[k.jenis,fmtTglSingkat(k.tglMulai)+" – "+fmtTglSingkat(k.tglSelesai),k.wilayah].filter(Boolean).join(" · "),sz:11,color:"4C5A47"}],
-    {jc:"center",after:14,line:260});
-  /* identitas dua kolom */
-  var ident=[
-    ["Tanggal kegiatan",fmtTglSingkat(k.tglMulai)+" – "+fmtTglSingkat(k.tglSelesai)],
-    ["Jenis kegiatan",k.jenis||"—"],["Wilayah",k.wilayah||"—"],
-    ["Perusahaan / kebun",k.perusahaan||"—"],["Divisi",k.divisi||"—"],
-    ["Penanggung jawab",k.pj||"—"],["Tim pelaksana",k.tim||"—"],
-    ["Status",k.status+(k.mulaiAt?" · mulai "+k.mulaiAt:"")+(k.selesaiAt?" · selesai "+k.selesaiAt:"")]
-  ];
-  ident.push(["ID Kegiatan",idKegiatan(k)]);
-  var identRows=[];
-  for(var i=0;i<ident.length;i+=2){
-    var sel=function(x,dt){
-      return {shd:"F6F9F2",paras:docxSelP([{t:x,b:!!dt,sz:10,color:dt?"14532D":"1C2419"}])};
-    };
-    identRows.push({cells:[sel(ident[i][0],1),sel(ident[i][1],0),
-      sel(ident[i+1]?ident[i+1][0]:"",1),sel(ident[i+1]?ident[i+1][1]:"",0)]});
-  }
-  if(k.tujuan) identRows.push({cells:[
-    {shd:"F6F9F2",paras:docxSelP([{t:"Tujuan",b:true,sz:10,color:"14532D"}])},
-    {shd:"F6F9F2",span:3,paras:docxSelP([{t:k.tujuan,sz:10}])}]});
-  b+=docxTable([1850,3253,1850,3253],identRows,{borders:{all:{color:"B9C8AE",sz:6}}});
-  /* angka kunci */
-  var kpi=[
-    [r.pctRealisasi+"%","Hari rencana terealisasi ("+r.hariTerealisasi+"/"+r.hariRencana+")"],
-    [r.skorEval+"%","Skor ketercapaian evaluasi"],
-    [String(k.aktivitas.length),"Aktivitas tercatat"],
-    [fmtDurasi(r.totalMenit),"Total waktu aktivitas"]
-  ];
-  b+=docxP("",{before:6,after:0,line:120});
-  b+=docxTable([2551,2552,2551,2552],[{cantSplit:true,cells:kpi.map(function(x){
-    return {paras:[
-      docxP([{t:x[0],b:true,sz:x[0].length>8?15:20,color:"14532D"}],{jc:"center",after:2,line:260}),
-      docxP([{t:x[1].toUpperCase(),b:true,sz:8,color:"5D6B58",spacing:8}],{jc:"center",after:0,line:240})]};
-  })}],{borders:{top:{sz:18,color:"14532D"},bottom:{sz:6,color:"CDD8C4"},
-    insideV:{sz:4,color:"DFE7D6"}},marV:110});
-  /* 1 rencana */
-  b+=docxSection("1. Rencana Harian");
-  if(k.rencana.length){
-    b+=docxDataTable([{t:"Tanggal",w:1700},{t:"Rencana",w:4006},{t:"Target",w:2500},{t:"PIC",w:2000}],
-      k.rencana.slice().sort(byTgl).map(function(x){
-        return [docxSelP(fmtTglSingkat(x.tanggal)),
-          docxSelP([{t:x.rencana}].concat(x.lokasi?[{t:"\n📍 "+x.lokasi}]:[])),
-          docxSelP(x.target||"—"),docxSelP(x.pic||"—")];
+  b+=docxP([{t:"PT Tazar Guna Mandiri | Daily Report | "+d.rdn,sz:10,color:"16303D",font:"Arial"}],
+    {after:4,line:260});
+  b+=docxP([{t:d.judulTanggal,b:true,sz:20,color:"14425E",font:"Arial"}],
+    {style:"Title",after:3,line:280});
+  b+=docxP([{t:k.judul,b:true,sz:14,color:"14425E",font:"Arial"}],{after:8,line:260});
+  /* 01 identitas */
+  b+=docxSection("01. Identitas kegiatan");
+  b+=docxDataTable([{t:"Parameter",w:8469},{t:"Keterangan",w:6929}],
+    d.identitas.map(function(row){
+      return [docxSelP(row[0]),docxSelP(row[1])];
+    }));
+  /* 02 rekap */
+  b+=docxSection("02. Rekap rencana dan realisasi harian");
+  if(d.rekapRows.length){
+    b+=docxDataTable([{t:"Tanggal",w:2464},{t:"Rencana awal",w:4619},
+      {t:"Realisasi",w:4619},{t:"Status pelaksanaan",w:3696}],
+      d.rekapRows.map(function(row){
+        return [docxSelP(fmtTglSlash(row.tanggal)),docxSelP(row.rencana),
+          docxSelP(row.realisasi),docxSelP(row.status)];
       }));
   }else b+=docxP("Belum ada rencana harian.");
-  /* 2 realisasi */
-  b+=docxSection("2. Realisasi Kegiatan");
-  if(k.aktivitas.length||(k.realisasiHarian||[]).length){
-    var byDate={};
-    k.aktivitas.forEach(function(a){(byDate[a.tanggal]=byDate[a.tanggal]||[]).push(a);});
-    (k.realisasiHarian||[]).forEach(function(hh){ if(!byDate[hh.tanggal]) byDate[hh.tanggal]=[]; });
-    Object.keys(byDate).sort().forEach(function(tgl){
-      b+=docxP([{t:fmtTgl(tgl),b:true,sz:11,color:"14532D"}],{before:10,after:5,keepNext:true});
-      var harian=(k.realisasiHarian||[]).filter(function(x){return x.tanggal===tgl;})[0];
-      if(harian&&(harian.topik||harian.targetCapaian))
-        b+=docxP([].concat(harian.topik?[{t:"Realisasi harian: ",b:true},{t:harian.topik+" "}]:[])
-          .concat(harian.targetCapaian?[{t:"Target capaian: ",b:true},{t:harian.targetCapaian}]:[]));
-      if(byDate[tgl].length) b+=docxDataTable(
-        [{t:"Jam",w:1500},{t:"Kegiatan",w:2906},{t:"Hasil / Temuan",w:2900},{t:"Kesimpulan / Saran",w:2900}],
-        byDate[tgl].slice().sort(function(a,c){return (a.jamMulai||"")<(c.jamMulai||"")?-1:1;}).map(function(a){
-          var keg=[{t:a.judul,b:true},{t:"\n"+a.kategori}];
-          if(rencanaLabel(k,a)) keg.push({t:"\nRencana terkait: "+rencanaLabel(k,a)+(a.rencanaTuntas?" ✓ tuntas":"")});
-          if(a.targetCapaian) keg.push({t:"\nTarget capaian: "+a.targetCapaian});
-          if(a.lokasi) keg.push({t:"\n📍 "+a.lokasi});
-          if(picAktualOf(a)) keg.push({t:"\nPIC aktual: "+picAktualOf(a)});
-          return [docxSelP(a.jamMulai+"–"+a.jamSelesai+(a.selesaiHariBerikutnya?" (+1 hari)":"")
-              +"\n("+fmtDurasi(durasiMenit(a.jamMulai,a.jamSelesai,a.selesaiHariBerikutnya))+")"),
-            docxSelP(keg),docxSelP(a.hasil||"—"),
-            docxSelP([{t:a.kesimpulan||"—"}].concat(a.saran?[{t:"\nSaran: "+a.saran,i:true}]:[]))];
-        }));
-    });
+  /* 03 distribusi waktu */
+  b+=docxSection("03. Distribusi waktu kegiatan");
+  if(d.distribusi.length){
+    b+=docxDataTable([{t:"Kategori",w:4619},{t:"Durasi",w:2464},
+      {t:"Persentase",w:2464},{t:"Distribusi",w:5851}],
+      d.distribusi.map(function(x){
+        var blok="█".repeat(Math.max(1,Math.round(x.persen/2.5)));
+        return [docxSelP(x.kategori),docxSelP(fmtDurasiJam(x.menit)),
+          docxSelP(x.persenTeks),
+          docxSelP([{t:blok,sz:10,color:"0E7C86",font:"Arial"}])];
+      }));
+  }else b+=docxP("Belum ada aktivitas berdurasi.");
+  /* 04 rincian aktivitas */
+  b+=docxSection("04. Rincian aktivitas");
+  if(d.aktivitasRows.length){
+    b+=docxDataTable([{t:"Aktivitas",w:3079},{t:"Hasil",w:3388},
+      {t:"Kendala",w:2156},{t:"Tindak lanjut",w:2618},{t:"Dokumentasi",w:4157}],
+      d.aktivitasRows.map(function(row){
+        var a=row.a;
+        var jam=[a.jamMulai,a.jamSelesai].filter(Boolean).join("–")
+          +(a.selesaiHariBerikutnya?" (+1 hari)":"");
+        var akt=[{t:a.judul||"-",b:true},
+          {t:"\n"+fmtTglSlash(a.tanggal)+" · "+(a.kategori||"-")}];
+        if(jam) akt.push({t:"\n"+jam});
+        akt.push({t:" · Durasi "+fmtDurasiJam(row.menit)});
+        if(a.lokasi) akt.push({t:"\n"+a.lokasi});
+        if(picAktualOf(a)) akt.push({t:"\nPIC: "+picAktualOf(a)});
+        var dok;
+        var img=mediaById[a.id];
+        if(img){
+          dok=[docxGambarP(img,row.noFoto-1,2350000,1750000),
+            docxP([{t:"Gambar "+row.noFoto+". "+row.keterangan,sz:9.5}],
+              {style:"Caption",after:4,line:260})];
+        }else dok=docxSelP("-");
+        return [docxSelP(akt),docxSelP(row.hasil),docxSelP(row.kendala),
+          docxSelP(row.tindakLanjut),dok];
+      }));
   }else b+=docxP("Belum ada aktivitas terealisasi.");
-  /* 3 evaluasi: tindak lanjut + dokumentasi foto per tanggal */
-  b+=docxSection("3. Evaluasi Harian");
-  var dokEval=dokumentasiEvaluasi(k);
-  var mediaById={};
-  media.forEach(function(m){ mediaById[m.a.id]=m; });
-  function fotoDocxParas(d,maksW){
-    var a=d.a, img=mediaById[a.id];
-    if(!img) return [];
-    var runs=[{t:"Foto "+d.no+" — "+a.judul+". ",b:true,sz:10,color:"3C4738"},
-      {t:"\nKeterangan gambar: ",b:true,sz:10,color:"3C4738"},
-      {t:keteranganGambar(a),sz:10,color:"3C4738"}];
-    if(metaFoto(a)) runs.push({t:"\n"+metaFoto(a),sz:9.5,color:"5D6B58"});
-    return [docxGambarP(img,d.no-1,maksW,Math.round(maksW*0.74)),
-      docxP(runs,{style:"Caption",after:10,line:260})];
-  }
-  if(k.evaluasi.length){
-    b+=docxDataTable([{t:"Tanggal",w:1250},{t:"Status",w:1200},{t:"Catatan",w:1800},{t:"Kendala",w:1750},{t:"Tindak Lanjut / Dokumentasi",w:4206}],
-      k.evaluasi.slice().sort(byTgl).map(function(e){
-        var warna=e.status==="Tercapai"?["175C2E","E0F0E2"]:(e.status==="Sebagian"?["7A5605","FDF0D3"]:["8C3418","FBE3DC"]);
-        var docs=dokEval.perTanggal[e.tanggal]||[];
-        var sel=[docxP([{t:"Tindak lanjut: ",b:true},{t:e.tindakLanjut||"—"}],{after:4,line:260}),
-          docxP([{t:"Dokumentasi:",b:true}].concat(docs.length?[]:[{t:" —"}]),{after:4,line:260})];
-        docs.forEach(function(d){ sel=sel.concat(fotoDocxParas(d,2500000)); });
-        return [docxSelP(fmtTglSingkat(e.tanggal)),
-          docxSelP([{t:" "+e.status+" ",b:true,sz:9.5,color:warna[0],shd:warna[1]}]),
-          docxSelP(e.catatan||"—"),docxSelP(e.kendala||"—"),sel];
+  /* 05 evaluasi */
+  b+=docxSection("05. Evaluasi pelaksanaan");
+  if(d.evaluasiRows.length){
+    b+=docxDataTable([{t:"Tanggal",w:2156},{t:"Kesimpulan",w:5235},
+      {t:"Kendala",w:3696},{t:"Tindak lanjut",w:4311}],
+      d.evaluasiRows.map(function(row){
+        return [docxSelP(fmtTglSlash(row.tanggal)),docxSelP(row.kesimpulan),
+          docxSelP(row.kendala),docxSelP(row.tindakLanjut)];
       }));
-  }else b+=docxP("Belum ada evaluasi harian.");
-  if(dokEval.yatim.length){
-    b+=docxP([{t:"Dokumentasi kegiatan tanpa evaluasi",b:true,sz:11,color:"14532D"}],{before:10,after:6,keepNext:true});
-    dokEval.yatim.forEach(function(d){
-      fotoDocxParas(d,4200000).forEach(function(par){ b+=par; });
-    });
-  }
-  /* 4 rekap */
-  b+=docxSection("4. Rekap");
-  b+=docxP([{t:"Rencana vs realisasi: "},{t:k.rencana.length+" rencana",b:true},{t:" · "},
-    {t:k.aktivitas.length+" aktivitas",b:true},
-    {t:" · "+r.hariTerealisasi+"/"+r.hariRencana+" hari rencana terealisasi ("},
-    {t:r.pctRealisasi+"%",b:true},
-    {t:"). Ketercapaian evaluasi: "+r.tercapai+" hari tercapai, "+r.sebagian+" hari sebagian (skor "},
-    {t:r.skorEval+"%",b:true},
-    {t:"). Kelengkapan harian: "+r.hariLengkap+"/"+r.perTanggal.length+" hari ("+r.pctLengkap+"%). "
-      +"Rencana terkait ditandai tuntas: "+r.rencanaTuntas+"/"+k.rencana.length+" rencana."}]);
-  if(r.perKategori.length){
-    b+=docxDataTable([{t:"Kategori",w:4006},{t:"Aktivitas",w:1800},{t:"Waktu",w:2400},{t:"Porsi",w:2000}],
-      r.perKategori.map(function(x){
-        return [docxSelP(x.kategori),docxSelP(String(x.jumlah)),docxSelP(fmtDurasi(x.menit)),
-          docxSelP((r.totalMenit?Math.round(x.menit/r.totalMenit*100):0)+"%")];
-      }));
-  }
-  /* 5 kesimpulan & tindak lanjut */
-  b+=docxSection("5. Kesimpulan & Tindak Lanjut");
-  var items=[];
-  k.aktivitas.slice().sort(byTgl).forEach(function(a){
-    if(a.kesimpulan) items.push([{t:a.judul+": ",b:true},{t:a.kesimpulan}]);
-  });
-  k.evaluasi.slice().sort(byTgl).forEach(function(e){
-    if(e.tindakLanjut) items.push([{t:"Tindak lanjut "+fmtTglSingkat(e.tanggal)+": ",b:true},{t:e.tindakLanjut}]);
-  });
-  if(!items.length) k.aktivitas.forEach(function(a){
-    if(a.saran) items.push([{t:a.judul+": ",b:true},{t:a.saran}]);
-  });
-  if(items.length) items.forEach(function(it){
-    b+=docxP(it,{num:true,left:27,hanging:18,after:4});
-  });
-  else b+=docxP("Belum ada kesimpulan atau tindak lanjut tercatat.");
-  /* 6 realisasi penggunaan biaya (hanya bila ada dana/rincian) */
-  if(hitungBiaya(k).ada){
-    b+=docxSection("6. Realisasi Penggunaan Biaya");
-    b+=docxDataTable([{t:"No",w:800},{t:"Uraian",w:3906},{t:"Nominal (Rp)",w:2000},{t:"Keterangan",w:3500}],
+  }else b+=docxP("Belum ada evaluasi pelaksanaan.");
+  /* 06 biaya bila ada */
+  if(d.biayaAda){
+    b+=docxSection("06. Realisasi Penggunaan Biaya");
+    b+=docxDataTable([{t:"No.",w:924},{t:"Uraian",w:5543},
+      {t:"Nominal (Rp)",w:2772,jc:"right"},{t:"Keterangan",w:6159}],
       biayaBarisLaporan(k).map(function(row){
-        return [
-          docxSelP([{t:row[0],b:row[4]}]),
+        return [docxSelP([{t:row[0],b:row[4]}]),
           docxSelP([{t:row[1],b:row[4]}]),
           [docxP([{t:row[2]===""?"":fmtAngka(row[2]),b:row[4],
             color:(typeof row[2]==="number"&&row[2]<0)?"B3261E":undefined}],
             {after:0,line:260,jc:"right"})],
-          docxSelP(row[3]||"")
-        ];
+          docxSelP(row[3]||"")];
       }));
   }
-  /* tanda tangan */
-  var place=[k.wilayah||k.perusahaan,fmtTglSingkat(todayISO())].filter(Boolean).join(", ");
-  var kolomTtd=function(tempat,peran,nama,sub){
+  /* pengesahan */
+  b+=docxSection(d.noPengesahan+". Pengesahan");
+  var kolomTtd=function(peran,nama,sub){
     return {paras:[
-      docxP(tempat||" ",{after:1}),docxP([{t:peran,b:true}],{after:0}),
-      docxP("",{after:34,line:240}),
-      docxP([{t:"( "+nama+" )",b:true}],{before:4,after:1,borderTop:{color:"43503E",sz:9}}),
-      docxP([{t:sub,sz:9.5,color:"5D6B58"}],{after:0})]};
+      docxP(peran,{after:0}),
+      docxP("",{after:36,line:240}),
+      docxP([{t:nama,b:true}],{after:1}),
+      docxP([{t:sub||" ",sz:9.5,color:"5B7684"}],{after:0})]};
   };
-  b+=docxP("",{before:10,after:0,line:120});
-  b+=docxTable([5103,5103],[{cantSplit:true,cells:[
-    kolomTtd(place,"Dibuat oleh,",k.pj||"…………………………",k.divisi||"Petugas lapangan"),
-    kolomTtd("","Mengetahui,","…………………………",k.perusahaan||"")
+  b+=docxTable([7699,7699],[{cantSplit:true,cells:[
+    kolomTtd("Dibuat oleh,",d.namaPelapor,d.jabatanPelapor),
+    kolomTtd("Mengetahui,","______________________","")
   ]}],{borders:{},marV:40,marH:0});
   var now=new Date().toISOString();
   var exts={}; media.forEach(function(m){exts[m.ext]=1;});
@@ -2655,7 +2555,7 @@ function buatDocxParts(k){
   parts["word/styles.xml"]='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     +'<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
     +'<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>'
-    +'<w:color w:val="1C2419"/><w:sz w:val="21"/><w:szCs w:val="21"/>'
+    +'<w:color w:val="16303D"/><w:sz w:val="21"/><w:szCs w:val="21"/>'
     +'<w:lang w:val="id-ID"/></w:rPr></w:rPrDefault>'
     +'<w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'
     +'<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>'
@@ -2669,26 +2569,25 @@ function buatDocxParts(k){
     +'<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/>'
     +'<w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/>'
     +'<w:pPr><w:ind w:left="540" w:hanging="360"/></w:pPr>'
-    +'<w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:b/><w:color w:val="14532D"/></w:rPr>'
+    +'<w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:b/><w:color w:val="14425E"/></w:rPr>'
     +'</w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>';
   parts["word/footer1.xml"]='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     +'<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
     +'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-    +docxTable([4000,6206],[{cells:[
-      {paras:[docxP([{t:"Daily Report v"+APP_VERSION+" · No. "+docNo(k),sz:8.5,color:"75816F"}],{after:0,line:240})]},
+    +docxTable([5133,5132,5133],[{cells:[
+      {paras:[docxP([{t:"Laporan final",sz:8.5,color:"5B7684"}],{after:0,line:240})]},
+      {paras:[docxP([{t:d.rdn,sz:8.5,color:"5B7684"}],{after:0,line:240,jc:"center"})]},
       {paras:['<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="right"/></w:pPr>'
-        +docxRun({t:"Dihasilkan "+fmtTgl(todayISO())+" "+nowTime()+" WIB · Halaman ",sz:8.5,color:"75816F"})
-        +'<w:fldSimple w:instr=" PAGE ">'+docxRun({t:"1",sz:8.5,color:"75816F"})+"</w:fldSimple>"
-        +docxRun({t:" dari ",sz:8.5,color:"75816F"})
-        +'<w:fldSimple w:instr=" NUMPAGES ">'+docxRun({t:"1",sz:8.5,color:"75816F"})+"</w:fldSimple></w:p>"]}
-    ]}],{borders:{top:{sz:4,color:"DFE4DA"}},marV:60,marH:0})
+        +docxRun({t:"Halaman ",sz:8.5,color:"5B7684"})
+        +'<w:fldSimple w:instr=" PAGE ">'+docxRun({t:"1",sz:8.5,color:"5B7684"})+"</w:fldSimple></w:p>"]}
+    ]}],{borders:{top:{sz:4,color:"C8D6DD"}},marV:60,marH:0})
     +"</w:ftr>";
   parts["docProps/core.xml"]='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     +'<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
     +'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" '
     +'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
-    +"<dc:title>"+xesc("Daily Report — "+k.judul)+"</dc:title>"
-    +"<dc:creator>"+xesc(k.pj||"Daily Report")+"</dc:creator>"
+    +"<dc:title>"+xesc(d.rdn+" — "+k.judul)+"</dc:title>"
+    +"<dc:creator>"+xesc(d.namaPelapor||"Daily Report")+"</dc:creator>"
     +"<cp:lastModifiedBy>Daily Report v"+APP_VERSION+"</cp:lastModifiedBy>"
     +'<dcterms:created xsi:type="dcterms:W3CDTF">'+now+"</dcterms:created>"
     +'<dcterms:modified xsi:type="dcterms:W3CDTF">'+now+"</dcterms:modified>"
@@ -2704,8 +2603,8 @@ function buatDocxParts(k){
     +'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
     +"<w:body>"+b
     +'<w:sectPr><w:footerReference w:type="default" r:id="rId3"/>'
-    +'<w:pgSz w:w="11906" w:h="16838"/>'
-    +'<w:pgMar w:top="720" w:right="850" w:bottom="720" w:left="850" w:header="360" w:footer="360" w:gutter="0"/>'
+    +'<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/>'
+    +'<w:pgMar w:top="680" w:right="720" w:bottom="680" w:left="720" w:header="360" w:footer="360" w:gutter="0"/>'
     +'<w:cols w:space="708"/><w:docGrid w:linePitch="360"/></w:sectPr>'
     +"</w:body></w:document>";
   return {parts:parts,media:media};
@@ -2728,7 +2627,7 @@ function exportWord(){
   }
   buatDocxBlob(k).then(function(blob){
     downloadBlob(blob,namaFileLaporan(k,"docx"));
-    addLog("Ekspor","Laporan Word diunduh","Kegiatan \""+k.judul+"\" diekspor ke Word (.docx) Desain A.",{kegiatan:k.judul});
+    addLog("Ekspor","Laporan Word diunduh","Kegiatan \""+k.judul+"\" dieksport ke Word (.docx) landscape desain versi 4.",{kegiatan:k.judul});
     toast("📝 Laporan Word (.docx) diunduh.");
   }).catch(function(){ toast("⚠️ Gagal membuat file Word (.docx)."); });
 }
@@ -2748,7 +2647,7 @@ function exportJSON(){
     toast("🧾 JSON hasil kegiatan diunduh — bisa dipulihkan di Ekspor/Lainnya.");
   });
 }
-/* PDF Desain A Formal Kop Hijau — digambar vektor dengan jsPDF */
+/* PDF desain versi 4 landscape A4 — digambar vektor jsPDF */
 function pdfText(v){
   var t=String(v==null?"":v).replace(/[^\x20-\x7E\u00A0-\u00FF\u2013\u2014\u2018\u2019\u201C\u201D\u2022]/g,"").replace(/\s+/g," ").trim();
   return t||"—";
@@ -2759,386 +2658,219 @@ function exportPDF(){
     toast("⚠️ Pustaka PDF belum termuat (perlu internet sekali). Gunakan Word/ZIP atau coba lagi.");
     return;
   }
-  var doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
-  var r=hitungRekap(k);
-  var GREEN=[20,83,45], GREEN_D=[14,58,34], GREEN_T=[18,60,36], GOLD=[193,154,61],
-      GOLD_D=[138,109,31], INK=[28,36,25], MUTED=[93,107,88], LINE=[226,232,218],
-      SOFT=[246,249,242], IDENT_BG=[246,249,242], IDENT_LINE=[185,200,174];
-  var X=15, W=180, BOTTOM=280, y=0;
+  var d=laporanV4(k);
+  var doc=new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:"landscape"});
+  var ACCENT=[20,66,94], HEAD=[14,52,72], INK=[22,48,61], MUTED=[91,118,132],
+      BORDER=[157,179,189], ALT=[238,243,246], BAR=[14,124,134], TOTAL=[228,238,242];
+  var X=12, W=273, BOTTOM=194, y=14;
   function fill(c){ doc.setFillColor(c[0],c[1],c[2]); }
   function stroke(c){ doc.setDrawColor(c[0],c[1],c[2]); }
-  function color(c){ doc.setTextColor(c[0],c[1],c[2]); }
-  function font(fam,style,size,c){ doc.setFont(fam,style); doc.setFontSize(size); color(c||INK); }
-  function newPage(){ doc.addPage(); y=16; }
+  function font(style,size,c){ doc.setFont("helvetica",style); doc.setFontSize(size); doc.setTextColor(c[0],c[1],c[2]); }
+  function newPage(){ doc.addPage("a4","landscape"); y=14; }
   function ensure(h){ if(y+h>BOTTOM) newPage(); }
-  function wrap(txt,width){ return doc.splitTextToSize(pdfText(txt),width); }
-  function para(txt,size,c,bold){
-    font("helvetica",bold?"bold":"normal",size||9.5,c||INK);
-    wrap(txt,W).forEach(function(ln){ ensure(5); doc.text(ln,X,y); y+=4.8; });
-  }
-  function kopBar(height,orgSize){
-    fill(GREEN_D); doc.rect(0,0,105,height,"F");
-    fill(GREEN); doc.rect(105,0,105,height,"F");
-    /* daun sederhana aksen emas */
-    stroke([243,217,139]); doc.setLineWidth(0.55);
-    doc.line(19,height-6,19,7);
-    doc.ellipse(14.5,10,4.6,2.6,"S"); doc.ellipse(23.5,10,4.6,2.6,"S");
-    doc.ellipse(15,15.5,4.2,2.3,"S"); doc.ellipse(23,15.5,4.2,2.3,"S");
-    var org=pdfText(k.perusahaan||"Tim Agronomi").toUpperCase();
-    font("helvetica","bold",orgSize||13,[242,246,238]);
-    doc.text(wrap(org,118)[0],29,height/2-1.5);
-    font("helvetica","normal",9,[225,235,218]);
-    var tag=pdfText([k.divisi||"Perkebunan Kelapa Sawit",k.wilayah].filter(Boolean).join(" · "));
-    doc.text(wrap(tag,118)[0],29,height/2+4.5);
-    if(isContoh(k)){
-      font("helvetica","bold",8,[243,217,139]);
-      doc.text("CONTOH",29,height/2+9.5);
-    }
-    font("helvetica","normal",8.5,[242,246,238]);
-    doc.text("No. "+docNo(k),195,height/2-1.5,{align:"right"});
-    doc.text(pdfText(fmtTgl(todayISO())),195,height/2+4.5,{align:"right"});
-    stroke(GOLD); doc.setLineWidth(0.9); doc.line(0,height+1.1,210,height+1.1);
-    doc.setLineWidth(0.35); doc.line(0,height+2.6,210,height+2.6);
+  function wrap(txt,width,size){
+    font("normal",size||9.5,INK);
+    return doc.splitTextToSize(pdfText(txt),width);
   }
   function sectionHead(txt){
-    ensure(18); y+=7;
-    font("times","bold",13.5,GREEN_T);
-    doc.text(pdfText(txt),X,y); y+=2.4;
-    stroke(GOLD); doc.setLineWidth(0.65); doc.line(X,y,X+W,y); y+=6.5;
+    ensure(16); y+=6;
+    font("bold",13,ACCENT); doc.text(pdfText(txt),X,y); y+=5;
   }
-  function dataTable(cols,rows){
-    if(!rows.length) return;
+  function kosong(txt){
+    ensure(8); font("normal",9.5,MUTED); doc.text(pdfText(txt),X,y); y+=7;
+  }
+  /* Tabel umum: cols [{t,w,align}], rows sel string atau
+     {t,bold,align,bar:0-100}. Header diulang tiap halaman. */
+  function tabel(cols,rows){
     function header(){
-      ensure(10);
-      fill(GREEN); doc.rect(X,y-5.6,W,8.4,"F");
-      font("helvetica","bold",8,[255,255,255]);
+      ensure(11);
+      fill(HEAD); doc.rect(X,y,W,8.6,"F");
+      font("bold",9.5,[255,255,255]);
       var cx=X;
-      cols.forEach(function(c){ doc.text(pdfText(c.t).toUpperCase(),cx+2.4,y); cx+=c.w; });
-      y+=4.6;
+      cols.forEach(function(c){
+        if(c.align==="right") doc.text(pdfText(c.t),cx+c.w-2.4,y+5.9,{align:"right"});
+        else doc.text(pdfText(c.t),cx+2.4,y+5.9);
+        cx+=c.w;
+      });
+      y+=8.6;
     }
     header();
     rows.forEach(function(row,ri){
-      font("helvetica","normal",9.3,INK);
-      var cells=row.map(function(cell,ci){ return wrap(cell,cols[ci].w-4.8); });
-      var lines=Math.max.apply(null,cells.map(function(c){return c.length;}));
-      var rowH=lines*4.5+3.6;
+      var cells=row.map(function(cell,ci){
+        if(typeof cell==="string") cell={t:cell};
+        return {cell:cell,lines:cell.bar!=null?[]:wrap(cell.t,cols[ci].w-4.8)};
+      });
+      var lines=Math.max.apply(null,cells.map(function(c){return Math.max(1,c.lines.length);}));
+      var rowH=lines*4.6+3.4;
       if(y+rowH>BOTTOM){ newPage(); header(); }
-      if(ri%2===1){ fill(SOFT); doc.rect(X,y-4.4,W,rowH,"F"); }
+      var total=row.some(function(c){return typeof c==="object"&&c.total;});
+      if(total){ fill(TOTAL); doc.rect(X,y,W,rowH,"F"); }
+      else if(ri%2===0){ fill(ALT); doc.rect(X,y,W,rowH,"F"); }
+      stroke(BORDER); doc.setLineWidth(0.25);
+      doc.rect(X,y,W,rowH,"S");
       var cx=X;
-      cells.forEach(function(cellLines,ci){
-        var boldFirst = cols[ci].boldFirst;
-        cellLines.forEach(function(ln,li){
-          font("helvetica",(boldFirst&&li===0)?"bold":"normal",9.3,INK);
-          doc.text(ln,cx+2.4,y+li*4.5);
-        });
+      cells.forEach(function(c,ci){
+        if(ci>0) doc.line(cx,y,cx,y+rowH);
+        if(c.cell.bar!=null){
+          fill(BAR);
+          doc.rect(cx+2.4,y+rowH/2-2.2,Math.max(1,(cols[ci].w-4.8)*c.cell.bar/100),4.4,"F");
+        }else{
+          c.lines.forEach(function(ln,li){
+            font(c.cell.bold?"bold":"normal",9.5,
+              (c.cell.merah&&li===0)?[179,38,30]:INK);
+            if(cols[ci].align==="right"||c.cell.align==="right")
+              doc.text(ln,cx+cols[ci].w-2.4,y+5+li*4.6,{align:"right"});
+            else doc.text(ln,cx+2.4,y+5+li*4.6);
+          });
+        }
         cx+=cols[ci].w;
       });
       y+=rowH;
-      stroke(LINE); doc.setLineWidth(0.25); doc.line(X,y-4.4,X+W,y-4.4);
     });
-    y+=1.5;
+    y+=2;
   }
 
-  /* ---- halaman utama ---- */
-  kopBar(30,13);
-  y=44;
-  font("helvetica","bold",8.5,GOLD_D);
-  if(doc.setCharSpace) doc.setCharSpace(1.4);
-  doc.text("DAILY REPORT · LAPORAN HARIAN",105,y,{align:"center"});
-  if(doc.setCharSpace) doc.setCharSpace(0);
-  y+=8;
-  font("times","bold",20,GREEN_T);
-  wrap(k.judul,168).forEach(function(ln){ ensure(9); doc.text(ln,105,y,{align:"center"}); y+=8.2; });
-  y+=1;
-  font("helvetica","normal",10,[76,90,71]);
-  doc.text(pdfText([k.jenis,fmtTglSingkat(k.tglMulai)+" – "+fmtTglSingkat(k.tglSelesai),k.wilayah].filter(Boolean).join(" · ")),105,y,{align:"center"});
-  y+=8;
-
-  /* identitas dua kolom */
-  var ident=[
-    ["Tanggal kegiatan",fmtTglSingkat(k.tglMulai)+" – "+fmtTglSingkat(k.tglSelesai)],
-    ["Jenis kegiatan",k.jenis||"—"],["Wilayah",k.wilayah||"—"],
-    ["Perusahaan / kebun",k.perusahaan||"—"],["Divisi",k.divisi||"—"],
-    ["Penanggung jawab",k.pj||"—"],["Tim pelaksana",k.tim||"—"],
-    ["Status",k.status+(k.mulaiAt?" · mulai "+k.mulaiAt:"")+(k.selesaiAt?" · selesai "+k.selesaiAt:"")]
-  ];
-  ident.push(["ID Kegiatan",idKegiatan(k)]);
-  var identRows=[];
-  for(var i=0;i<ident.length;i+=2) identRows.push([ident[i],ident[i+1]||["",""]]);
-  if(k.tujuan) identRows.push([["Tujuan",k.tujuan],null]);
-  var rowHs=identRows.map(function(row){
-    font("helvetica","normal",9.3,INK);
-    if(!row[1]) return Math.max(1,wrap(row[0][1],128).length)*4.5+3.2;
-    return Math.max(wrap(row[0][1],50).length,wrap(row[1][1],50).length,1)*4.5+3.2;
-  });
-  var identH=rowHs.reduce(function(a,b){return a+b;},0)+3;
-  ensure(identH+4);
-  fill(IDENT_BG); stroke(IDENT_LINE); doc.setLineWidth(0.45);
-  doc.rect(X,y-5.5,W,identH,"FD");
-  identRows.forEach(function(row,ri){
-    if(!row[1]){
-      font("helvetica","bold",9.3,GREEN); doc.text(pdfText(row[0][0]),X+4,y);
-      font("helvetica","normal",9.3,INK);
-      wrap(row[0][1],128).forEach(function(ln,li){ doc.text(ln,X+36,y+li*4.5); });
-    }else{
-      [0,1].forEach(function(ci){
-        var bx=X+4+ci*91;
-        font("helvetica","bold",9.3,GREEN);
-        wrap(row[ci][0],30).forEach(function(ln,li){ doc.text(ln,bx,y+li*4.5); });
-        font("helvetica","normal",9.3,INK);
-        wrap(row[ci][1],50).forEach(function(ln,li){ doc.text(ln,bx+32,y+li*4.5); });
-      });
-    }
-    y+=rowHs[ri];
-  });
-  y+=7;
-
-  /* angka kunci */
-  ensure(24);
-  stroke(GREEN); doc.setLineWidth(0.9); doc.line(X,y,X+W,y);
-  var kpi=[
-    [r.pctRealisasi+"%","HARI RENCANA TEREALISASI ("+r.hariTerealisasi+"/"+r.hariRencana+")"],
-    [r.skorEval+"%","SKOR KETERCAPAIAN EVALUASI"],
-    [String(k.aktivitas.length),"AKTIVITAS TERCATAT"],
-    [fmtDurasi(r.totalMenit),"TOTAL WAKTU AKTIVITAS"]
-  ];
-  kpi.forEach(function(x,ci){
-    var cx=X+ci*45+22.5;
-    font("helvetica","bold",x[0].length>8?13:17,GREEN);
-    doc.text(pdfText(x[0]),cx,y+9,{align:"center"});
-    font("helvetica","bold",7,MUTED);
-    wrap(x[1],40).forEach(function(ln,li){ doc.text(ln,cx,y+14+li*3.4,{align:"center"}); });
-    if(ci>0){ stroke([223,231,214]); doc.setLineWidth(0.3); doc.line(X+ci*45,y+2.5,X+ci*45,y+18); }
-  });
-  y+=21;
-  stroke([205,216,196]); doc.setLineWidth(0.35); doc.line(X,y,X+W,y);
-  y+=3;
-
-  sectionHead("1. Rencana Harian");
-  if(k.rencana.length){
-    dataTable([{t:"Tanggal",w:30},{t:"Rencana",w:70,boldFirst:true},{t:"Target",w:44},{t:"PIC",w:36}],
-      k.rencana.slice().sort(byTgl).map(function(x){
-        return [fmtTglSingkat(x.tanggal),x.rencana+(x.lokasi?"\n"+x.lokasi:""),x.target||"—",x.pic||"—"];
-      }));
-  }else para("Belum ada rencana harian.");
-
-  sectionHead("2. Realisasi Kegiatan");
-  if(k.aktivitas.length||(k.realisasiHarian||[]).length){
-    var byDate={};
-    k.aktivitas.forEach(function(a){(byDate[a.tanggal]=byDate[a.tanggal]||[]).push(a);});
-    (k.realisasiHarian||[]).forEach(function(hh){ if(!byDate[hh.tanggal]) byDate[hh.tanggal]=[]; });
-    Object.keys(byDate).sort().forEach(function(tgl){
-      ensure(16); y+=2;
-      font("helvetica","bold",10,GREEN);
-      doc.text(pdfText(fmtTgl(tgl)),X,y); y+=7;
-      var harian=(k.realisasiHarian||[]).filter(function(x){return x.tanggal===tgl;})[0];
-      if(harian&&(harian.topik||harian.targetCapaian)){
-        para((harian.topik?"Realisasi harian: "+harian.topik+" ":"")+
-          (harian.targetCapaian?"Target capaian: "+harian.targetCapaian:""),9.5);
-        y+=1.5;
-      }
-      dataTable([{t:"Jam",w:26},{t:"Kegiatan",w:46,boldFirst:true},{t:"Hasil / Temuan",w:54},{t:"Kesimpulan / Saran",w:54}],
-        byDate[tgl].slice().sort(function(a,b){return (a.jamMulai||"")<(b.jamMulai||"")?-1:1;}).map(function(a){
-          return [a.jamMulai+"–"+a.jamSelesai+(a.selesaiHariBerikutnya?" (+1 hari)":"")+" ("+fmtDurasi(durasiMenit(a.jamMulai,a.jamSelesai,a.selesaiHariBerikutnya))+")",
-            a.judul+"\n"+a.kategori
-              +(rencanaLabel(k,a)?"\nRencana terkait: "+rencanaLabel(k,a)+(a.rencanaTuntas?" (tuntas)":""):"")
-              +(a.targetCapaian?"\nTarget capaian: "+a.targetCapaian:"")
-              +(a.lokasi?"\n"+a.lokasi:"")+(picAktualOf(a)?"\nPIC aktual: "+picAktualOf(a):""),
-            a.hasil||"—",
-            (a.kesimpulan||"—")+(a.saran?"\nSaran: "+a.saran:"")];
-        }));
-    });
-  }else para("Belum ada aktivitas terealisasi.");
-
-  /* 3 evaluasi: tindak lanjut + dokumentasi foto per tanggal.
-     Tabel digambar khusus karena sel terakhir berisi gambar;
-     baris yang lebih tinggi dari sisa halaman dipecah antar
-     halaman dengan header diulang, foto+keterangan tidak
-     terpotong di tengah. */
-  sectionHead("3. Evaluasi Harian");
-  var dokEvalPdf=dokumentasiEvaluasi(k);
-  function fotoPdfBlock(d,lebarSel){
-    var a=d.a, iw=lebarSel-6, ih=iw*0.75;
-    try{
-      var props=doc.getImageProperties(a.foto);
-      ih=iw*props.height/props.width;
-      if(ih>52){ ih=52; iw=ih*props.width/props.height; }
-    }catch(e){}
-    font("helvetica","normal",8.8,INK);
-    var capLines=wrap("Foto "+d.no+" — "+a.judul+". Keterangan gambar: "+keteranganGambar(a),lebarSel-4.8);
-    var metaLines=metaFoto(a)?wrap(metaFoto(a),lebarSel-4.8):[];
-    return {a:a,iw:iw,ih:ih,capLines:capLines,metaLines:metaLines,
-      h:ih+2+(capLines.length+metaLines.length)*4.2+3};
-  }
-  function gambarFotoPdf(blk,cx,topY,lebarSel){
-    var ix=cx+(lebarSel-blk.iw)/2;
-    stroke([205,216,196]); doc.setLineWidth(0.3);
-    doc.rect(ix-0.8,topY-0.8,blk.iw+1.6,blk.ih+1.6,"S");
-    try{ doc.addImage(blk.a.foto,blk.a.foto.indexOf("image/png")>=0?"PNG":"JPEG",ix,topY,blk.iw,blk.ih); }catch(e){}
-    var cy=topY+blk.ih+4.6;
-    font("helvetica","normal",8.8,[60,71,56]);
-    blk.capLines.forEach(function(ln){ doc.text(ln,cx+2.4,cy); cy+=4.2; });
-    font("helvetica","normal",8.4,MUTED);
-    blk.metaLines.forEach(function(ln){ doc.text(ln,cx+2.4,cy); cy+=4.2; });
-  }
-  if(k.evaluasi.length){
-    var eCols=[{t:"Tanggal",w:22},{t:"Status",w:22},{t:"Catatan",w:32},{t:"Kendala",w:28},{t:"Tindak Lanjut / Dokumentasi",w:76}];
-    function eHeader(){
-      ensure(10);
-      fill(GREEN); doc.rect(X,y,W,8.4,"F");
-      font("helvetica","bold",8,[255,255,255]);
-      var cx=X;
-      eCols.forEach(function(c){ doc.text(pdfText(c.t).toUpperCase(),cx+2.4,y+5.6); cx+=c.w; });
-      y+=8.4;
-    }
-    eHeader();
-    k.evaluasi.slice().sort(byTgl).forEach(function(e,ri){
-      var docs=dokEvalPdf.perTanggal[e.tanggal]||[];
-      var teksLain=[fmtTglSingkat(e.tanggal),e.status,e.catatan||"—",e.kendala||"—"]
-        .map(function(t,ci){ font("helvetica","normal",9.3,INK); return wrap(t,eCols[ci].w-4.8); });
-      font("helvetica","normal",9.3,INK);
-      var blok=[{jenis:"teks",lines:wrap("Tindak lanjut: "+(e.tindakLanjut||"—"),eCols[4].w-4.8)}];
-      blok[0].h=blok[0].lines.length*4.5+1.5;
-      var dokLines=wrap("Dokumentasi:"+(docs.length?"":" —"),eCols[4].w-4.8);
-      blok.push({jenis:"teks",lines:dokLines,h:dokLines.length*4.5+1.5});
-      docs.forEach(function(d){
-        var fb=fotoPdfBlock(d,eCols[4].w);
-        blok.push({jenis:"foto",blk:fb,h:fb.h});
-      });
-      var pertama=true;
-      while(blok.length||pertama){
-        var tinggiLain=pertama
-          ? Math.max.apply(null,teksLain.map(function(c){return c.length;}))*4.5
-          : 4.5;
-        var sisa=BOTTOM-y-3.6;
-        var ambil=[], tinggiBlok=0;
-        while(blok.length&&tinggiBlok+blok[0].h<=sisa){
-          tinggiBlok+=blok[0].h; ambil.push(blok.shift());
-        }
-        if(!ambil.length&&blok.length){
-          if(y>20){ newPage(); eHeader(); continue; }
-          ambil.push(blok.shift()); tinggiBlok=ambil[0].h;
-        }
-        var rowH=Math.max(tinggiLain,tinggiBlok)+3.6;
-        if(ri%2===1){ fill(SOFT); doc.rect(X,y,W,rowH,"F"); }
-        var cx=X;
-        if(pertama){
-          teksLain.forEach(function(cellLines,ci){
-            cellLines.forEach(function(ln,li){
-              font("helvetica",(ci===1&&li===0)?"bold":"normal",9.3,INK);
-              doc.text(ln,cx+2.4,y+5+li*4.5);
-            });
-            cx+=eCols[ci].w;
-          });
-        }else{
-          font("helvetica","italic",8.4,MUTED);
-          doc.text(pdfText(fmtTglSingkat(e.tanggal)+" (lanjutan)"),X+2.4,y+5);
-        }
-        var selX=X+22+22+32+28, by=y+1.8;
-        ambil.forEach(function(it){
-          if(it.jenis==="teks"){
-            it.lines.forEach(function(ln,li){
-              font("helvetica","normal",9.3,INK);
-              doc.text(ln,selX+2.4,by+3.2+li*4.5);
-            });
-          }else{
-            gambarFotoPdf(it.blk,selX,by,eCols[4].w);
-          }
-          by+=it.h;
-        });
-        y+=rowH;
-        stroke(LINE); doc.setLineWidth(0.25); doc.line(X,y,X+W,y);
-        pertama=false;
-        if(blok.length){ newPage(); eHeader(); }
-      }
-    });
-    y+=1.5;
-  }else para("Belum ada evaluasi harian.");
-  if(dokEvalPdf.yatim.length){
-    ensure(14); y+=2;
-    font("helvetica","bold",10,GREEN);
-    doc.text("Dokumentasi kegiatan tanpa evaluasi",X,y); y+=6;
-    dokEvalPdf.yatim.forEach(function(d){
-      var blk=fotoPdfBlock(d,120);
-      ensure(blk.h+4);
-      gambarFotoPdf(blk,X,y,120);
-      y+=blk.h+3;
-    });
-  }
-
-  sectionHead("4. Rekap");
-  para("Rencana vs realisasi: "+k.rencana.length+" rencana · "+k.aktivitas.length+" aktivitas · "
-    +r.hariTerealisasi+"/"+r.hariRencana+" hari rencana terealisasi ("+r.pctRealisasi+"%). "
-    +"Ketercapaian evaluasi: "+r.tercapai+" hari tercapai, "+r.sebagian+" hari sebagian (skor "+r.skorEval+"%). "
-    +"Kelengkapan harian: "+r.hariLengkap+"/"+r.perTanggal.length+" hari ("+r.pctLengkap+"%). "
-    +"Rencana terkait ditandai tuntas: "+r.rencanaTuntas+"/"+k.rencana.length+" rencana.");
+  /* kop + judul */
+  font("normal",10,INK);
+  doc.text(pdfText("PT Tazar Guna Mandiri | Daily Report | "+d.rdn),X,y); y+=9;
+  font("bold",20,ACCENT);
+  wrap(d.judulTanggal,W,20).forEach(function(ln){ doc.text(ln,X,y); y+=8.5; });
+  font("bold",14,ACCENT);
+  wrap(k.judul,W,14).forEach(function(ln){ ensure(8); doc.text(ln,X,y); y+=6.5; });
   y+=2;
-  if(r.perKategori.length){
-    dataTable([{t:"Kategori",w:70,boldFirst:true},{t:"Aktivitas",w:32},{t:"Waktu",w:42},{t:"Porsi",w:36}],
-      r.perKategori.map(function(x){
-        return [x.kategori,String(x.jumlah),fmtDurasi(x.menit),
-          (r.totalMenit?Math.round(x.menit/r.totalMenit*100):0)+"%"];
-      }));
-  }
 
-  sectionHead("5. Kesimpulan & Tindak Lanjut");
-  var items=[];
-  k.aktivitas.slice().sort(byTgl).forEach(function(a){
-    if(a.kesimpulan) items.push(a.judul+": "+a.kesimpulan);
-  });
-  k.evaluasi.slice().sort(byTgl).forEach(function(e){
-    if(e.tindakLanjut) items.push("Tindak lanjut "+fmtTglSingkat(e.tanggal)+": "+e.tindakLanjut);
-  });
-  if(!items.length) k.aktivitas.forEach(function(a){ if(a.saran) items.push(a.judul+": "+a.saran); });
-  if(items.length){
-    items.forEach(function(txt,idx){
-      font("helvetica","normal",9.8,INK);
-      var lines=wrap(txt,W-9);
-      lines.forEach(function(ln,li){
-        ensure(5.4);
-        if(li===0){ font("helvetica","bold",9.8,GREEN); doc.text((idx+1)+".",X,y); font("helvetica","normal",9.8,INK); }
-        doc.text(ln,X+9,y); y+=5;
+  sectionHead("01. Identitas kegiatan");
+  tabel([{t:"Parameter",w:150},{t:"Keterangan",w:123}],
+    d.identitas.map(function(row){return [row[0],row[1]];}));
+
+  sectionHead("02. Rekap rencana dan realisasi harian");
+  if(d.rekapRows.length){
+    tabel([{t:"Tanggal",w:44},{t:"Rencana awal",w:82},{t:"Realisasi",w:82},
+      {t:"Status pelaksanaan",w:65}],
+      d.rekapRows.map(function(row){
+        return [fmtTglSlash(row.tanggal),row.rencana,row.realisasi,row.status];
+      }));
+  }else kosong("Belum ada rencana harian.");
+
+  sectionHead("03. Distribusi waktu kegiatan");
+  if(d.distribusi.length){
+    tabel([{t:"Kategori",w:82},{t:"Durasi",w:44},{t:"Persentase",w:44},
+      {t:"Distribusi",w:103}],
+      d.distribusi.map(function(x){
+        return [x.kategori,fmtDurasiJam(x.menit),x.persenTeks,{bar:x.persen}];
+      }));
+  }else kosong("Belum ada aktivitas berdurasi.");
+
+  /* 04 rincian aktivitas: sel dokumentasi berisi foto */
+  sectionHead("04. Rincian aktivitas");
+  if(d.aktivitasRows.length){
+    var aCols=[{t:"Aktivitas",w:55},{t:"Hasil",w:60},{t:"Kendala",w:38},
+      {t:"Tindak lanjut",w:46},{t:"Dokumentasi",w:74}];
+    function aHeader(){
+      ensure(11);
+      fill(HEAD); doc.rect(X,y,W,8.6,"F");
+      font("bold",9.5,[255,255,255]);
+      var cx=X;
+      aCols.forEach(function(c){ doc.text(pdfText(c.t),cx+2.4,y+5.9); cx+=c.w; });
+      y+=8.6;
+    }
+    aHeader();
+    d.aktivitasRows.forEach(function(row,ri){
+      var a=row.a;
+      var jam=[a.jamMulai,a.jamSelesai].filter(Boolean).join("–")
+        +(a.selesaiHariBerikutnya?" (+1 hari)":"");
+      var aktTeks=(a.judul||"-")+"\n"+fmtTglSlash(a.tanggal)+" · "+(a.kategori||"-")
+        +(jam?"\n"+jam:"")+" · Durasi "+fmtDurasiJam(row.menit)
+        +(a.lokasi?"\n"+a.lokasi:"")+(picAktualOf(a)?"\nPIC: "+picAktualOf(a):"");
+      var teks=[aktTeks,row.hasil,row.kendala,row.tindakLanjut]
+        .map(function(t,ci){ return wrap(t,aCols[ci].w-4.8); });
+      var fotoH=0, fotoW=0, capLines=[];
+      if(row.foto){
+        fotoW=aCols[4].w-6; fotoH=fotoW*0.75;
+        try{
+          var props=doc.getImageProperties(row.foto);
+          fotoH=fotoW*props.height/props.width;
+          if(fotoH>46){ fotoH=46; fotoW=fotoH*props.width/props.height; }
+        }catch(e){}
+        capLines=wrap("Gambar "+row.noFoto+". "+row.keterangan,aCols[4].w-4.8,9);
+      }
+      var tinggiFoto=row.foto?fotoH+2+capLines.length*4.4+2:4.6;
+      var lines=Math.max.apply(null,teks.map(function(c){return c.length;}));
+      var rowH=Math.max(lines*4.6,tinggiFoto)+3.4;
+      if(y+rowH>BOTTOM){ newPage(); aHeader(); }
+      if(ri%2===0){ fill(ALT); doc.rect(X,y,W,rowH,"F"); }
+      stroke(BORDER); doc.setLineWidth(0.25); doc.rect(X,y,W,rowH,"S");
+      var cx=X;
+      teks.forEach(function(cellLines,ci){
+        if(ci>0) doc.line(cx,y,cx,y+rowH);
+        cellLines.forEach(function(ln,li){
+          font(ci===0&&li===0?"bold":"normal",9.5,INK);
+          doc.text(ln,cx+2.4,y+5+li*4.6);
+        });
+        cx+=aCols[ci].w;
       });
-      y+=1.4;
+      doc.line(cx,y,cx,y+rowH);
+      if(row.foto){
+        var ix=cx+(aCols[4].w-fotoW)/2;
+        try{ doc.addImage(row.foto,row.foto.indexOf("image/png")>=0?"PNG":"JPEG",
+          ix,y+1.7,fotoW,fotoH); }catch(e){}
+        font("normal",9,INK);
+        capLines.forEach(function(ln,li){
+          doc.text(ln,cx+2.4,y+1.7+fotoH+4.4+li*4.4);
+        });
+      }else{
+        font("normal",9.5,INK); doc.text("-",cx+2.4,y+5);
+      }
+      y+=rowH;
     });
-  }else para("Belum ada kesimpulan atau tindak lanjut tercatat.");
+    y+=2;
+  }else kosong("Belum ada aktivitas terealisasi.");
 
-  /* 6 realisasi penggunaan biaya (hanya bila ada dana/rincian) */
-  if(hitungBiaya(k).ada){
-    sectionHead("6. Realisasi Penggunaan Biaya");
-    dataTable([{t:"No",w:14,boldFirst:true},{t:"Uraian",w:62,boldFirst:true},
-      {t:"Nominal (Rp)",w:38},{t:"Keterangan",w:66}],
+  sectionHead("05. Evaluasi pelaksanaan");
+  if(d.evaluasiRows.length){
+    tabel([{t:"Tanggal",w:38},{t:"Kesimpulan",w:93},{t:"Kendala",w:65},
+      {t:"Tindak lanjut",w:77}],
+      d.evaluasiRows.map(function(row){
+        return [fmtTglSlash(row.tanggal),row.kesimpulan,row.kendala,row.tindakLanjut];
+      }));
+  }else kosong("Belum ada evaluasi pelaksanaan.");
+
+  if(d.biayaAda){
+    sectionHead("06. Realisasi Penggunaan Biaya");
+    tabel([{t:"No.",w:16},{t:"Uraian",w:104},
+      {t:"Nominal (Rp)",w:49,align:"right"},{t:"Keterangan",w:104}],
       biayaBarisLaporan(k).map(function(row){
-        return [row[0],row[1],row[2]===""?"":fmtAngka(row[2]),row[3]||""];
+        var total=row[1]==="Total penggunaan dana";
+        return [{t:row[0],bold:row[4],total:total},
+          {t:row[1],bold:row[4],total:total},
+          {t:row[2]===""?"":fmtAngka(row[2]),bold:row[4],total:total,
+           align:"right",merah:typeof row[2]==="number"&&row[2]<0},
+          {t:row[3]||"",total:total}];
       }));
   }
 
-  /* tanda tangan */
-  ensure(52); y+=10;
-  var place=pdfText([k.wilayah||k.perusahaan,fmtTglSingkat(todayISO())].filter(Boolean).join(", "));
-  [[X,place,"Dibuat oleh,",k.pj||"…………………………",k.divisi||"Petugas lapangan"],
-   [X+98,"","Mengetahui,","…………………………",k.perusahaan||""]].forEach(function(col){
-    var cx=col[0];
-    font("helvetica","normal",10,INK);
-    if(col[1]) doc.text(col[1],cx,y);
-    font("helvetica","bold",10,INK); doc.text(col[2],cx,y+5.5);
-    stroke([67,80,62]); doc.setLineWidth(0.45); doc.line(cx,y+30,cx+78,y+30);
-    font("helvetica","bold",10,INK); doc.text("( "+pdfText(col[3])+" )",cx,y+35.5);
-    font("helvetica","normal",9,MUTED); doc.text(pdfText(col[4]),cx,y+40.5);
+  sectionHead(d.noPengesahan+". Pengesahan");
+  ensure(48); y+=4;
+  [[X,"Dibuat oleh,",d.namaPelapor,d.jabatanPelapor],
+   [X+150,"Mengetahui,","______________________",""]].forEach(function(col){
+    font("normal",10,INK); doc.text(pdfText(col[1]),col[0],y);
+    font("bold",10,INK); doc.text(pdfText(col[2]),col[0],y+28);
+    if(col[3]){ font("normal",9.5,INK); doc.text(pdfText(col[3]),col[0],y+33); }
   });
-  y+=46;
+  y+=40;
 
-  /* footer + nomor halaman */
+  /* footer tiap halaman */
   var total=doc.getNumberOfPages();
   for(var pg=1;pg<=total;pg++){
     doc.setPage(pg);
-    stroke([223,228,218]); doc.setLineWidth(0.3); doc.line(X,286,X+W,286);
-    font("helvetica","normal",8,[117,129,111]);
-    doc.text("Daily Report v"+APP_VERSION+" · No. "+docNo(k),X,290.5);
-    doc.text("Halaman "+pg+" dari "+total,X+W,290.5,{align:"right"});
+    stroke([200,214,221]); doc.setLineWidth(0.3); doc.line(X,200,X+W,200);
+    font("normal",8.5,MUTED);
+    doc.text("Laporan final",X,204.5);
+    doc.text(pdfText(d.rdn),X+W/2,204.5,{align:"center"});
+    doc.text("Halaman "+pg,X+W,204.5,{align:"right"});
   }
   doc.save(namaFileLaporan(k,"pdf"));
-  addLog("Ekspor","Laporan PDF diunduh","Kegiatan \""+k.judul+"\" diekspor ke PDF A4 Desain A.",{kegiatan:k.judul});
+  addLog("Ekspor","Laporan PDF diunduh","Kegiatan \""+k.judul+"\" diekspor ke PDF landscape desain versi 4 ("+d.rdn+").",{kegiatan:k.judul});
   toast("📄 Laporan PDF diunduh.");
 }
 function exportZIP(){
@@ -3368,7 +3100,7 @@ function buatXlsxParts(k){
   /* --- Sheet 1: Laporan --- */
   var ident=[
     ["ID Kegiatan",idKegiatan(k)],
-    ["No. dokumen","No. "+docNo(k)],
+    ["Nomor laporan",docNo(k)],
     ["Tanggal kegiatan",fmtTglSingkat(k.tglMulai)+" – "+fmtTglSingkat(k.tglSelesai)],
     ["Jenis kegiatan",k.jenis||"—"],
     ["Wilayah",k.wilayah||"—"],
@@ -3379,7 +3111,7 @@ function buatXlsxParts(k){
     ["Status",k.status+(k.mulaiAt?" · mulai "+k.mulaiAt:"")+(k.selesaiAt?" · selesai "+k.selesaiAt:"")]
   ];
   var barisLaporan=[
-    {cells:[{v:org+(isContoh(k)?"  [CONTOH]":""),s:G.kop},null,null,{v:"No. "+docNo(k),s:G.kopKecil}],tinggi:30},
+    {cells:[{v:org+(isContoh(k)?"  [CONTOH]":""),s:G.kop},null,null,{v:docNo(k),s:G.kopKecil}],tinggi:30},
     {cells:[{v:tag,s:G.kopKecil},null,null,{v:fmtTgl(todayISO()),s:G.kopKecil}],tinggi:18},
     {cells:[{v:"",s:G.garisEmas}],tinggi:6},
     {cells:[{v:"Daily Report · Laporan Harian",s:G.sub}],tinggi:16},
@@ -3440,7 +3172,7 @@ function buatXlsxParts(k){
     {v:"(…………………………)",s:G.tandaTangan},null]});
   gabungLaporan.push("A"+barisLaporan.length+":B"+barisLaporan.length);
   gabungLaporan.push("C"+barisLaporan.length+":D"+barisLaporan.length);
-  barisLaporan.push({cells:[{v:"Daily Report v"+APP_VERSION+" · No. "+docNo(k)+" · "+fmtTgl(todayISO()),s:G.sub}]});
+  barisLaporan.push({cells:[{v:"Daily Report v"+APP_VERSION+" · "+docNo(k)+" · "+fmtTgl(todayISO()),s:G.sub}]});
   gabungLaporan.push("A"+barisLaporan.length+":D"+barisLaporan.length);
   var sheetLaporan={nama:"Laporan",lebar:[24,34,24,34],baris:barisLaporan,
     gabung:gabungLaporan,landscape:false,beku:3};
@@ -4559,7 +4291,7 @@ function bindActions(root){
         case "export-zip": exportZIP(); break;
         case "minta-ppt": mintaPPTNagisa(); break;
         case "preview-laporan":
-          if(k){ openSheet(sheetHead("👁️ Pratinjau Laporan","Format Desain A Formal Kop Hijau — sama dengan ekspor PDF, Word (.docx), Excel (.xlsx), dan laporan di dalam ZIP.")+
+          if(k){ openSheet(sheetHead("👁️ Pratinjau Laporan","Desain versi 4 landscape A4 — sama dengan ekspor PDF, Word (.docx), dan laporan HTML di dalam ZIP. Geser ke samping bila layar sempit.")+
             '<div class="report-preview">'+reportHTML(k,false)+'</div>'+
             '<div class="row" style="margin-top:14px"><button class="btn btn-primary" data-action="export-pdf" type="button">📄 Unduh PDF</button>'+
             '<button class="btn" data-action="export-word" type="button">📝 Unduh Word</button>'+
