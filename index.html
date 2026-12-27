@@ -226,7 +226,7 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
       <h1>Daily Report</h1>
       <div class="sub">Laporan kegiatan harian agronomis</div>
     </div>
-    <span class="ver-badge" id="verBadge">v1.6.0</span>
+    <span class="ver-badge" id="verBadge">v1.6.1</span>
     <div class="top-actions">
       <span class="autosave"><span class="dot"></span><span id="autosaveTxt">Autosave aktif</span></span>
       <span id="userBar" style="display:contents"></span>
@@ -250,17 +250,22 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 "use strict";
-/* ================= Daily Report v1.6.0 =================
-   v1.6.0: desain output laporan versi 4 (RDN) landscape A4
+/* ================= Daily Report v1.6.1 =================
+   v1.6.1: nomor laporan DR-NNN/YYYY (urutan keseluruhan akun,
+   kop DR-NNN/YYYY - rentang tanggal). Dibuat oleh = pembuat laporan (field dibuatOleh/
+   jabatanPembuat di Persiapan, default akun aktif), tampil di
+   01 Identitas + Pengesahan; tidak pernah memakai Penanggung
+   jawab kegiatan.
+   v1.6.0: desain output laporan versi 4 landscape A4
    untuk pratinjau, Word, PDF, dan HTML ZIP: kop satu baris
-   PT Tazar Guna Mandiri | Daily Report | RDN-XXX/MM/YYYY,
+   PT Tazar Guna Mandiri | Daily Report | DR-NNN/YYYY - rentang tanggal,
    bagian 01 Identitas, 02 Rekap rencana-realisasi,
    03 Distribusi waktu (bar), 04 Rincian aktivitas dengan
    dokumentasi foto per aktivitas, 05 Evaluasi pelaksanaan,
    06 Realisasi Penggunaan Biaya (bila ada), Pengesahan.
-   Nomor RDN hanya turunan saat output dibuat (urutan kegiatan
-   dalam bulan tanggal mulai), tidak disimpan di data/backup/
-   gabung; ID internal DR-xxxx tetap. Excel tetap 6 sheet.
+   Nomor laporan DR-NNN/YYYY hanya turunan saat output dibuat dari
+   urutan kegiatan dalam tahun tanggal mulai, reset tiap tahun, tidak disimpan di
+   data/backup/gabung; ID internal DR-xxxx tetap. Excel 6 sheet.
    v1.5.0: menu Biaya per kegiatan (Realisasi Penggunaan
    Biaya: dana diterima, rincian uraian/nominal/keterangan,
    total + persen, sisa dana A-B + persen, keterangan sisa).
@@ -293,7 +298,7 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
    Sistem mandiri, login lokal di perangkat. Data tersimpan
    lokal (localStorage + IndexedDB foto). Pertama dibuka
    kosong, siap tambah kegiatan. */
-var APP_VERSION = "1.6.0";
+var APP_VERSION = "1.6.1";
 var LS_KEY = "daily-report-v1";
 var LS_SNAP = "daily-report-snapshots-v1";
 var LS_WIPE = "daily-report-wipe-v122";
@@ -309,7 +314,7 @@ var CHECKLIST_DEF = [
   ["galeri","Foto dari galeri","Pilih foto yang sudah ada di galeri HP."],
   ["lokasi","Lokasi aktual","Isi lokasi aktual aktivitas di lapangan (teks/GPS manual)."],
   ["autosave","Autosave","Tutup lalu buka lagi aplikasi, data terakhir tetap ada."],
-  ["pdf","Export PDF","Unduh laporan PDF landscape A4 desain versi 4 (nomor RDN, bagian 01-07) dan buka hasilnya."],
+  ["pdf","Export PDF","Unduh laporan PDF landscape A4 desain versi 4 (nomor DR-NNN/YYYY, bagian 01-07) dan buka hasilnya."],
   ["word","Export Word","Unduh laporan Word (.docx) landscape A4 desain versi 4 dan buka hasilnya di Word 2021."],
   ["zip","Export ZIP foto","Unduh paket ZIP berisi laporan, JSON, dan foto."],
   ["backup","Backup & restore","Buat backup, lalu pulihkan dari file/snapshot dengan preview."],
@@ -382,27 +387,28 @@ function slugJudulFile(s){
     .filter(Boolean).map(function(w){ return w.charAt(0).toUpperCase()+w.slice(1); });
   return (kata.join("-").slice(0,60).replace(/-+$/,"")||"Kegiatan");
 }
-/* Nomor laporan RDN: HANYA turunan saat output laporan dibuat.
-   Urutan kegiatan akun aktif dalam bulan tanggal mulai kegiatan
-   (urut tanggal mulai, lalu nomor ID internal sebagai urutan
-   dibuat). Tidak disimpan sebagai field kegiatan, tidak ikut
-   backup/gabung, dan tidak mengubah ID internal DR-xxxx. */
-function nomorRDN(k,daftar){
-  if(!k) return "RDN-001/"+todayISO().slice(5,7)+"/"+todayISO().slice(0,4);
-  var bulan=String(k.tglMulai||todayISO()).slice(0,7);
+/* Nomor laporan DR-NNN/YYYY: HANYA turunan saat output laporan
+   dibuat, dari urutan kegiatan dalam tahun tanggal mulai, reset tiap tahun
+   (kegiatan ke-4 tahun 2026 tampil DR-004/2026;
+   urutan reset tiap tahun tanggal mulai kegiatan).
+   Tidak disimpan sebagai field kegiatan, tidak ikut
+   backup/gabung. */
+function nomorLaporan(k,daftar){
+  var tahun=String((k&&k.tglMulai)||todayISO()).slice(0,4);
   var sumber=daftar||((typeof state!=="undefined"&&state&&state.kegiatan)||[]);
-  var list=sumber.filter(function(x){ return x&&String(x.tglMulai||"").slice(0,7)===bulan; });
-  if(!list.some(function(x){return x.id===k.id;})) list=list.concat([k]);
+  var list=sumber.filter(function(x){
+    return x&&String(x.tglMulai||"").slice(0,4)===tahun; });
+  if(k&&!list.some(function(x){return x.id===k.id;})) list=list.concat([k]);
   list=list.slice().sort(function(a,b){
     if(a.tglMulai!==b.tglMulai) return a.tglMulai<b.tglMulai?-1:1;
     return (Number(a.nomor)||0)-(Number(b.nomor)||0);
   });
   var idx=0;
-  list.forEach(function(x,i){ if(x.id===k.id) idx=i; });
-  return "RDN-"+String(idx+1).padStart(3,"0")+"/"+bulan.slice(5,7)+"/"+bulan.slice(0,4);
+  list.forEach(function(x,i){ if(k&&x.id===k.id) idx=i; });
+  return "DR-"+String(idx+1).padStart(3,"0")+"/"+tahun;
 }
 function namaFileLaporan(k,ext){
-  return "Laporan_"+nomorRDN(k).replace(/\//g,"-")+"_"+slugJudulFile(k&&k.judul)+"."+ext;
+  return "Laporan_"+nomorLaporan(k).replace(/\//g,"-")+"_"+slugJudulFile(k&&k.judul)+"."+ext;
 }
 
 
@@ -498,11 +504,11 @@ function normalizeKegiatan(k){
   k.id=safeId(k.id);
   k.judul=str(k.judul).trim()||"Kegiatan tanpa judul";
   delete k.excelId; /* ID manual lama diabaikan */
-  delete k.rdn; delete k.nomorRDN; delete k.nomorLaporan; /* nomor RDN turunan output, tidak disimpan */
+  delete k.rdn; delete k.nomorRDN; delete k.nomorLaporan; /* nomor laporan turunan output, tidak disimpan */
   k.nomor=(Number(k.nomor)>0&&isFinite(Number(k.nomor)))?Math.floor(Number(k.nomor)):0;
   if(!validISODate(k.tglMulai)) k.tglMulai=todayISO();
   if(!validISODate(k.tglSelesai)||k.tglSelesai<k.tglMulai) k.tglSelesai=k.tglMulai;
-  ["wilayah","perusahaan","divisi","pj","tim","jenis","tujuan","mulaiAt","selesaiAt"].forEach(function(f){ k[f]=str(k[f]); });
+  ["wilayah","perusahaan","divisi","pj","tim","dibuatOleh","jabatanPembuat","jenis","tujuan","mulaiAt","selesaiAt"].forEach(function(f){ k[f]=str(k[f]); });
   if(["Persiapan","Berlangsung","Selesai"].indexOf(k.status)<0) k.status="Persiapan";
   k.updatedAt=validWaktu(k.updatedAt)?k.updatedAt:"";
   var seenRencana={}, petaRencana={};
@@ -1479,6 +1485,8 @@ function viewPersiapan(){
     fld("Divisi",'<input type="text" name="divisi" value="'+esc(k.divisi)+'" placeholder="mis. Agronomi Wilayah">')+
     fld("Penanggung jawab",'<input type="text" name="pj" value="'+esc(k.pj)+'" placeholder="Nama / jabatan PJ">')+
     fld("Tim pelaksana",'<input type="text" name="tim" value="'+esc(k.tim)+'" placeholder="mis. Agronomis, Mandor, Asisten">',"full")+
+    fld("Dibuat oleh",'<input type="text" name="dibuatOleh" value="'+esc(k.dibuatOleh)+'" placeholder="Nama pembuat laporan">')+
+    fld("Jabatan pembuat",'<input type="text" name="jabatanPembuat" value="'+esc(k.jabatanPembuat)+'" placeholder="Jabatan pembuat laporan">')+
     fld("Jenis kegiatan",'<select name="jenis">'+JENIS.map(function(j){return '<option'+(j===k.jenis?" selected":"")+'>'+j+'</option>';}).join("")+'</select>')+
     fld("Status",'<select name="status">'+["Persiapan","Berlangsung","Selesai"].map(function(s){return '<option'+(s===k.status?" selected":"")+'>'+s+'</option>';}).join("")+'</select>')+
     fld("Tujuan kegiatan",'<textarea name="tujuan" placeholder="Tujuan dan hasil yang diharapkan">'+esc(k.tujuan)+'</textarea>',"full")+
@@ -1803,7 +1811,7 @@ function viewEkspor(){
   html+='<div class="card"><h3>📤 Ekspor — '+esc(idKegiatan(k)+" · "+k.judul)+'</h3>'+
     '<p class="small muted" style="margin-bottom:14px">'+k.rencana.length+' rencana · '+k.aktivitas.length+' aktivitas · '+jmlFoto+' foto · '+k.evaluasi.length+' evaluasi harian'+(hitungBiaya(k).ada?' · biaya '+fmtRupiah(hitungBiaya(k).total)+' dari '+fmtRupiah(hitungBiaya(k).dana):"")+'</p>'+
     '<div class="export-grid">'+
-      exportCard("📄","Laporan PDF","Laporan landscape A4 desain versi 4: kop PT Tazar Guna Mandiri | Daily Report | nomor RDN, identitas, rekap rencana-realisasi, distribusi waktu, rincian aktivitas dengan dokumentasi foto per aktivitas, evaluasi, biaya (bila ada), dan pengesahan.",'<button class="btn btn-primary btn-block" data-action="export-pdf" type="button">Unduh PDF</button>')+
+      exportCard("📄","Laporan PDF","Laporan landscape A4 desain versi 4: kop PT Tazar Guna Mandiri | Daily Report | nomor DR-NNN/YYYY - rentang tanggal, identitas, rekap rencana-realisasi, distribusi waktu, rincian aktivitas dengan dokumentasi foto per aktivitas, evaluasi, biaya (bila ada), dan pengesahan.",'<button class="btn btn-primary btn-block" data-action="export-pdf" type="button">Unduh PDF</button>')+
       exportCard("📝","Laporan Word","Dokumen .docx (Office 2021) landscape A4 desain versi 4 yang sama, bisa diedit lagi di Microsoft Word / LibreOffice.",'<button class="btn btn-primary btn-block" data-action="export-word" type="button">Unduh Word</button>')+
       exportCard("📗","Laporan Excel","Workbook .xlsx (Office 2021) 6 sheet: Laporan, Rencana Harian, Realisasi, Evaluasi Harian dengan foto dokumentasi tertanam di kolom Tindak Lanjut / Dokumentasi, Rekap, dan Biaya. Tabel bisa difilter dan diedit di Excel.",'<button class="btn btn-primary btn-block" data-action="export-excel" type="button">Unduh Excel</button>')+
       exportCard("🧾","JSON Hasil Kegiatan / Backup","Data terstruktur satu kegiatan (identitas + ID Kegiatan, rencana, realisasi & target capaian harian, aktivitas, evaluasi, rekap) dilengkapi checksum. File ini bisa dipulihkan kembali lewat Pulihkan JSON di bawah / menu Lainnya.",'<button class="btn btn-primary btn-block" data-action="export-json" type="button">Unduh JSON Hasil Kegiatan</button>')+
@@ -1822,7 +1830,7 @@ function viewEkspor(){
 function exportCard(ic,title,desc,btn){
   return '<div class="export-card"><div class="ic">'+ic+'</div><b>'+title+'</b><p>'+desc+'</p>'+btn+'</div>';
 }
-/* ================= OUTPUT LAPORAN — Desain Versi 4 (RDN) =================
+/* ================= OUTPUT LAPORAN — Desain Versi 4 =================
    Landscape A4, sama untuk pratinjau, laporan.html di ZIP,
    Word .docx, dan PDF. Satu model data laporanV4() dipakai
    ketiga renderer agar isi tidak berbeda antar format. */
@@ -1845,9 +1853,17 @@ function pisahSaranAktivitas(a){
   });
   return {kendala:kendala.join("\n"),tindakLanjut:tindak.concat(lain).join("\n")};
 }
+function pembuatLaporan(k){
+  var u=null;
+  try{ u=currentUser(); }catch(e){}
+  var namaAkun=(u&&u.nama&&u.nama!=="Admin Daily Report")?str(u.nama).trim():"";
+  var jabatanAkun=(u&&u.jabatan&&u.jabatan!=="Admin")?str(u.jabatan).trim():"";
+  return {nama:str(k&&k.dibuatOleh).trim()||namaAkun||"-",
+    jabatan:str(k&&k.jabatanPembuat).trim()||jabatanAkun||""};
+}
 function laporanV4(k){
   var r=hitungRekap(k);
-  var rdn=nomorRDN(k);
+  var rdn=nomorLaporan(k);
   var aktUrut=(k.aktivitas||[]).slice().sort(function(a,b){
     return a.tanggal===b.tanggal
       ? String(a.jamMulai||"").localeCompare(String(b.jamMulai||""))
@@ -1865,10 +1881,12 @@ function laporanV4(k){
   var ringkasan=hariTercatat+" hari tercatat | "+aktUrut.length+" aktivitas | "
     +fmtDurasiJam(r.totalMenit)+" | "+jmlFoto+" foto";
   var wilayahDivisi=[k.wilayah,k.divisi].filter(Boolean).join("/ ");
+  var pembuat=pembuatLaporan(k);
   var identitas=[
     ["Wilayah / divisi",wilayahDivisi||"-"],
     ["Penanggung jawab",k.pj||"-"],
     ["Tim",k.tim||"-"],
+    ["Dibuat oleh",pembuat.nama+(pembuat.jabatan?" · "+pembuat.jabatan:"")],
     ["Tujuan",k.tujuan||"-"],
     ["Ringkasan",ringkasan]
   ];
@@ -1910,15 +1928,15 @@ function laporanV4(k){
       kendala:e.kendala||"-",tindakLanjut:e.tindakLanjut||"-"};
   });
   var biayaAda=hitungBiaya(k).ada;
-  var u=null;
-  try{ u=currentUser(); }catch(e){}
-  var namaPelapor=(u&&u.nama&&u.nama!=="Admin Daily Report")?u.nama:(k.pj||k.tim||"-");
-  var jabatanPelapor=(u&&u.jabatan&&u.jabatan!=="Admin")?u.jabatan:(k.divisi||"");
+  var namaPelapor=pembuat.nama;
+  var jabatanPelapor=pembuat.jabatan;
   return {rdn:rdn,r:r,ringkasan:ringkasan,identitas:identitas,
     rekapRows:rekapRows,distribusi:distribusi,aktivitasRows:aktivitasRows,
     evaluasiRows:evaluasiRows,biayaAda:biayaAda,
     noPengesahan:biayaAda?"07":"06",
     namaPelapor:namaPelapor,jabatanPelapor:jabatanPelapor,
+    kopNomor:rdn+" - "+fmtTglSlash(k.tglMulai)
+      +(k.tglSelesai&&k.tglSelesai!==k.tglMulai?" - "+fmtTglSlash(k.tglSelesai):""),
     judulTanggal:"DAILY REPORT - "+fmtTglSlash(k.tglMulai)
       +(k.tglSelesai&&k.tglSelesai!==k.tglMulai?" - "+fmtTglSlash(k.tglSelesai):"")};
 }
@@ -1942,7 +1960,7 @@ var REPORT_CSS =
 ".rpt-sign>div{width:260px}.rpt-sign .space{height:64px}"+
 ".rpt-foot{display:flex;justify-content:space-between;font-size:11px;color:#5b7684;border-top:1px solid #c8d6dd;margin-top:22px;padding-top:6px}"+
 ".rpt .kosong{color:#5b7684;font-size:13px;margin:4px 0 10px}";
-function docNo(k){ return nomorRDN(k); }
+function docNo(k){ return nomorLaporan(k); }
 function isContoh(k){ return /contoh/i.test(k.judul||"")||/contoh|fiktif/i.test(k.perusahaan||""); }
 function keteranganGambar(a){
   return str(a&&a.keteranganFoto).trim()||str(a&&a.hasil).trim()||"—";
@@ -1991,7 +2009,7 @@ function reportHTML(k,standalone){
       +'@media print{body{background:#fff}.rpt{margin:0;box-shadow:none;width:auto}}</style></head><body>';
   }
   h+='<div class="rpt"><style>'+REPORT_CSS+'</style>';
-  h+='<div class="rpt-kop">PT Tazar Guna Mandiri | Daily Report | '+esc(d.rdn)+'</div>';
+  h+='<div class="rpt-kop">PT Tazar Guna Mandiri | Daily Report | '+esc(d.kopNomor)+'</div>';
   h+='<h1>'+esc(d.judulTanggal)+'</h1>';
   h+='<div class="rpt-sub">'+esc(k.judul)+'</div>';
   /* 01 identitas */
@@ -2170,10 +2188,11 @@ function buatPaketPPT(k){
       kegiatan:{id:k.id,idKegiatan:idKegiatan(k),nomor:k.nomor,judul:k.judul,jenis:k.jenis,status:k.status,
         tglMulai:k.tglMulai,tglSelesai:k.tglSelesai,wilayah:k.wilayah,
         perusahaan:k.perusahaan,divisi:k.divisi,pj:k.pj,tim:k.tim,
+        dibuatOleh:k.dibuatOleh||"",jabatanPembuat:k.jabatanPembuat||"",
         tujuan:k.tujuan,mulaiAt:k.mulaiAt,selesaiAt:k.selesaiAt},
       persiapan:{identitas:{judul:k.judul,jenis:k.jenis,
           wilayah:k.wilayah,perusahaan:k.perusahaan,divisi:k.divisi,
-          pj:k.pj,tim:k.tim,tujuan:k.tujuan,
+          pj:k.pj,tim:k.tim,dibuatOleh:k.dibuatOleh||"",jabatanPembuat:k.jabatanPembuat||"",tujuan:k.tujuan,
           tglMulai:k.tglMulai,tglSelesai:k.tglSelesai},
         rencana:rencana},
       realisasi:{harian:harian,aktivitas:aktivitas},
@@ -2193,7 +2212,7 @@ function buatPaketPPT(k){
         rencana:rencana.filter(function(x){return x.target;})
           .map(function(x){return {tanggal:x.tanggal,rencana:x.rencana,
             target:x.target,pic:x.pic};})},
-      pic:{penanggungJawab:k.pj||"",tim:k.tim||"",
+      pic:{penanggungJawab:k.pj||"",tim:k.tim||"",dibuatOleh:k.dibuatOleh||"",jabatanPembuat:k.jabatanPembuat||"",
         rencana:pptUnique(rencana.map(function(x){return x.pic;})),
         aktivitas:pptUnique(aktivitas.map(function(a){return a.picAktual;}))},
       tindakLanjut:tindakLanjut,
@@ -2425,7 +2444,7 @@ function buatDocxParts(k){
     media.push(m); mediaById[row.a.id]=m;
   });
   var b="";
-  b+=docxP([{t:"PT Tazar Guna Mandiri | Daily Report | "+d.rdn,sz:10,color:"16303D",font:"Arial"}],
+  b+=docxP([{t:"PT Tazar Guna Mandiri | Daily Report | "+d.kopNomor,sz:10,color:"16303D",font:"Arial"}],
     {after:4,line:260});
   b+=docxP([{t:d.judulTanggal,b:true,sz:20,color:"14425E",font:"Arial"}],
     {style:"Title",after:3,line:280});
@@ -2732,7 +2751,7 @@ function exportPDF(){
 
   /* kop + judul */
   font("normal",10,INK);
-  doc.text(pdfText("PT Tazar Guna Mandiri | Daily Report | "+d.rdn),X,y); y+=9;
+  doc.text(pdfText("PT Tazar Guna Mandiri | Daily Report | "+d.kopNomor),X,y); y+=9;
   font("bold",20,ACCENT);
   wrap(d.judulTanggal,W,20).forEach(function(ln){ doc.text(ln,X,y); y+=8.5; });
   font("bold",14,ACCENT);
@@ -3108,6 +3127,7 @@ function buatXlsxParts(k){
     ["Divisi",k.divisi||"—"],
     ["Penanggung jawab",k.pj||"—"],
     ["Tim pelaksana",k.tim||"—"],
+    ["Dibuat oleh",(function(){var pb=pembuatLaporan(k);return pb.nama+(pb.jabatan?" · "+pb.jabatan:"");})()],
     ["Status",k.status+(k.mulaiAt?" · mulai "+k.mulaiAt:"")+(k.selesaiAt?" · selesai "+k.selesaiAt:"")]
   ];
   var barisLaporan=[
@@ -3168,7 +3188,7 @@ function buatXlsxParts(k){
   gabungLaporan.push("A"+barisLaporan.length+":B"+barisLaporan.length);
   gabungLaporan.push("C"+barisLaporan.length+":D"+barisLaporan.length);
   barisLaporan.push({cells:[{v:"",s:G.normal}],tinggi:54});
-  barisLaporan.push({cells:[{v:"("+ (k.pj||"Penanggung jawab") +")",s:G.tandaTangan},null,
+  barisLaporan.push({cells:[{v:"("+pembuatLaporan(k).nama+")",s:G.tandaTangan},null,
     {v:"(…………………………)",s:G.tandaTangan},null]});
   gabungLaporan.push("A"+barisLaporan.length+":B"+barisLaporan.length);
   gabungLaporan.push("C"+barisLaporan.length+":D"+barisLaporan.length);
@@ -3794,7 +3814,11 @@ function confirmSheet(title,desc,btnLabel,onOk){
 function formKegiatan(k){
   if(!requireEdit("menambah/mengubah kegiatan")) return;
   var isNew=!k;
-  k=k||{judul:"",tglMulai:todayISO(),tglSelesai:todayISO(),wilayah:"",perusahaan:"",divisi:"",pj:"",tim:"",jenis:JENIS[0],tujuan:"",status:"Persiapan"};
+  if(!k){ var uBaru=null; try{ uBaru=currentUser(); }catch(e){}
+    k={judul:"",tglMulai:todayISO(),tglSelesai:todayISO(),wilayah:"",perusahaan:"",divisi:"",pj:"",tim:"",
+      dibuatOleh:(uBaru&&uBaru.nama&&uBaru.nama!=="Admin Daily Report")?uBaru.nama:"",
+      jabatanPembuat:(uBaru&&uBaru.jabatan&&uBaru.jabatan!=="Admin")?uBaru.jabatan:"",
+      jenis:JENIS[0],tujuan:"",status:"Persiapan"}; }
   openSheet(sheetHead(isNew?"＋ Tambah Kegiatan":"✏️ Edit Identitas Kegiatan","Identitas menjadi kepala laporan Daily Report.")+
   '<form id="formKegiatan"><div class="form-grid">'+
     fld("Judul kegiatan *",'<input type="text" name="judul" required value="'+esc(k.judul)+'" placeholder="mis. Observasi Kebun Sawit Blok A">',"full")+
@@ -3806,6 +3830,8 @@ function formKegiatan(k){
     fld("Divisi",'<input type="text" name="divisi" value="'+esc(k.divisi)+'">')+
     fld("Penanggung jawab",'<input type="text" name="pj" value="'+esc(k.pj)+'">')+
     fld("Tim pelaksana",'<input type="text" name="tim" value="'+esc(k.tim)+'">',"full")+
+    fld("Dibuat oleh",'<input type="text" name="dibuatOleh" value="'+esc(k.dibuatOleh||"")+'" placeholder="Nama pembuat laporan">')+
+    fld("Jabatan pembuat",'<input type="text" name="jabatanPembuat" value="'+esc(k.jabatanPembuat||"")+'" placeholder="Jabatan pembuat laporan">')+
     fld("Jenis kegiatan",'<select name="jenis">'+JENIS.map(function(j){return '<option'+(j===k.jenis?" selected":"")+'>'+j+'</option>';}).join("")+'</select>')+
     fld("Status",'<select name="status">'+["Persiapan","Berlangsung","Selesai"].map(function(s){return '<option'+(s===k.status?" selected":"")+'>'+s+'</option>';}).join("")+'</select>')+
     fld("Tujuan kegiatan",'<textarea name="tujuan">'+esc(k.tujuan)+'</textarea>',"full")+
@@ -3816,7 +3842,7 @@ function formKegiatan(k){
     e.preventDefault();
     if(!requireEdit("menambah/mengubah kegiatan")) return;
     var fd=new FormData(this), data={};
-    ["judul","tglMulai","tglSelesai","wilayah","perusahaan","divisi","pj","tim","jenis","status","tujuan"].forEach(function(f){data[f]=String(fd.get(f)||"").trim();});
+    ["judul","tglMulai","tglSelesai","wilayah","perusahaan","divisi","pj","tim","dibuatOleh","jabatanPembuat","jenis","status","tujuan"].forEach(function(f){data[f]=String(fd.get(f)||"").trim();});
     if(data.tglSelesai<data.tglMulai){ toast("⚠️ Tanggal selesai tidak boleh sebelum tanggal mulai."); return; }
     if(isNew){
       var nk=Object.assign({id:uid(),nomor:alokasiNomorKegiatan(),mulaiAt:"",selesaiAt:"",rencana:[],aktivitas:[],evaluasi:[],realisasiHarian:[]},data);
@@ -4422,7 +4448,7 @@ function bindView(){
     if(!requireEdit("mengubah identitas kegiatan")){ render(); return; }
     var k=activeKegiatan(); if(!k) return;
     var fd=new FormData(this);
-    ["judul","tglMulai","tglSelesai","wilayah","perusahaan","divisi","pj","tim","jenis","status","tujuan"].forEach(function(f){
+    ["judul","tglMulai","tglSelesai","wilayah","perusahaan","divisi","pj","tim","dibuatOleh","jabatanPembuat","jenis","status","tujuan"].forEach(function(f){
       k[f]=String(fd.get(f)||"").trim();
     });
     if(k.tglSelesai<k.tglMulai){ toast("⚠️ Tanggal selesai tidak boleh sebelum tanggal mulai."); return; }
