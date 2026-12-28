@@ -93,7 +93,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--lime);outline-of
 .form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:0 16px}
 .form-grid .full{grid-column:1/-1}
 input[type=file]{width:100%;font-size:13.5px;padding:8px 0}
-.foto-preview{max-width:220px;border-radius:12px;border:1px solid var(--line);display:block;margin-top:8px}
+.foto-preview{width:min(320px,100%);height:180px;object-fit:cover;border-radius:12px;border:1px solid var(--line);display:block;margin-top:8px;cursor:zoom-in}
+.foto-ket{font-size:12.5px;color:var(--muted);margin-top:5px;line-height:1.5;max-width:320px}
 label.f.check-line{display:flex;align-items:center;gap:10px;cursor:pointer;min-height:44px}
 label.f.check-line input{width:22px;height:22px;flex:none;accent-color:var(--green2)}
 label.f.check-line span{margin:0;display:inline}
@@ -105,7 +106,7 @@ label.f.check-line span{margin:0;display:inline}
 .item .meta{font-size:12.5px;color:var(--muted);line-height:1.65}
 .item .body{font-size:13.5px;line-height:1.65;margin-top:8px;white-space:pre-wrap}
 .item .actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-.thumb{width:100%;max-height:240px;object-fit:cover;border-radius:12px;border:1px solid var(--line);margin-top:10px;display:block}
+.thumb{width:min(320px,100%);height:180px;object-fit:cover;border-radius:12px;border:1px solid var(--line);margin-top:10px;display:block;cursor:zoom-in}
 .day-head{display:flex;align-items:center;gap:10px;margin:20px 0 12px;flex-wrap:wrap}
 .day-head .d{font-weight:800;color:var(--green);font-size:15px}
 .day-head .line{flex:1;border-top:1px dashed var(--line);min-width:30px}
@@ -144,6 +145,12 @@ nav.bottom button.active{color:var(--green);background:var(--soft)}
 .sheet{background:var(--card);width:100%;max-width:760px;max-height:92dvh;overflow-y:auto;border-radius:20px 20px 0 0;padding:20px 20px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 .sheet h3{font-size:17px;color:var(--green);margin-bottom:6px}
 .sheet .close-x{float:right;background:var(--bg2);border:none;border-radius:50%;width:36px;height:36px;font-size:16px}
+.foto-lightbox{position:fixed;inset:0;background:rgba(10,18,12,.88);z-index:90;display:none;align-items:center;justify-content:center;padding:20px}
+.foto-lightbox.open{display:flex}
+.foto-lightbox figure{margin:0;max-width:min(1100px,96vw);text-align:center}
+.foto-lightbox img{max-width:100%;max-height:82dvh;object-fit:contain;border-radius:12px;display:block;margin:0 auto}
+.foto-lightbox figcaption{color:#fff;font-size:13.5px;line-height:1.55;margin-top:10px}
+.foto-lightbox .tutup-foto{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:16px;background:rgba(255,255,255,.14);color:#fff;border:none;border-radius:50%;width:42px;height:42px;font-size:18px;cursor:pointer}
 #toast{position:fixed;left:50%;transform:translateX(-50%) translateY(-12px);top:calc(78px + env(safe-area-inset-top,0px));z-index:80;background:var(--green);color:#fff;padding:12px 20px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;max-width:92vw;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .check-item{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:#fff;flex-wrap:wrap}
@@ -226,7 +233,7 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
       <h1>Daily Report</h1>
       <div class="sub">Laporan kegiatan harian agronomis</div>
     </div>
-    <span class="ver-badge" id="verBadge">v1.6.1</span>
+    <span class="ver-badge" id="verBadge">v1.6.2</span>
     <div class="top-actions">
       <span class="autosave"><span class="dot"></span><span id="autosaveTxt">Autosave aktif</span></span>
       <span id="userBar" style="display:contents"></span>
@@ -244,13 +251,20 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
 <div class="overlay" id="overlay" role="dialog" aria-modal="true">
   <div class="sheet" id="sheet"></div>
 </div>
+<div class="foto-lightbox" id="fotoLightbox" role="dialog" aria-modal="true" aria-label="Foto ukuran besar">
+  <button class="tutup-foto" id="tutupFotoBesar" type="button" aria-label="Tutup foto">✕</button>
+  <figure><img id="fotoBesarImg" alt="Foto aktivitas ukuran besar"><figcaption id="fotoBesarKet"></figcaption></figure>
+</div>
 <div id="toast" role="status"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 "use strict";
-/* ================= Daily Report v1.6.1 =================
+/* ================= Daily Report v1.6.2 =================
+   v1.6.2: foto aktivitas di aplikasi (kartu Realisasi + pratinjau
+   form) tampil thumbnail kecil maks 320x180, ketuk membuka foto
+   ukuran besar (lightbox). Output laporan tidak berubah.
    v1.6.1: nomor laporan DR-NNN/YYYY (urutan keseluruhan akun,
    kop DR-NNN/YYYY - rentang tanggal). Dibuat oleh = pembuat laporan (field dibuatOleh/
    jabatanPembuat di Persiapan, default akun aktif), tampil di
@@ -298,7 +312,7 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
    Sistem mandiri, login lokal di perangkat. Data tersimpan
    lokal (localStorage + IndexedDB foto). Pertama dibuka
    kosong, siap tambah kegiatan. */
-var APP_VERSION = "1.6.1";
+var APP_VERSION = "1.6.2";
 var LS_KEY = "daily-report-v1";
 var LS_SNAP = "daily-report-snapshots-v1";
 var LS_WIPE = "daily-report-wipe-v122";
@@ -1569,7 +1583,7 @@ function viewRealisasi(){
         (a.hasil?'<div class="body"><b>Hasil:</b> '+esc(a.hasil)+'</div>':"")+
         (a.kesimpulan?'<div class="body"><b>Kesimpulan:</b> '+esc(a.kesimpulan)+'</div>':"")+
         (a.saran?'<div class="body"><b>Saran:</b> '+esc(a.saran)+'</div>':"")+
-        (safeFoto(a.foto)?'<img class="thumb" src="'+safeFoto(a.foto)+'" alt="Foto aktivitas '+esc(a.judul)+'">':"")+
+        (safeFoto(a.foto)?'<img class="thumb" src="'+safeFoto(a.foto)+'" alt="Foto aktivitas '+esc(a.judul)+'" title="Ketuk untuk foto besar" data-ket="'+esc(a.keteranganFoto||"")+'">'+(a.keteranganFoto?'<div class="foto-ket">'+esc(a.keteranganFoto)+'</div>':""):"")+
         '<div class="actions"><button class="btn btn-sm" data-action="edit-aktivitas" data-id="'+esc(a.id)+'" type="button">✏️ Edit</button>'+
         '<button class="btn btn-sm btn-danger" data-action="hapus-aktivitas" data-id="'+esc(a.id)+'" type="button">🗑️ Hapus</button></div></div>';
     }).join("");
@@ -3799,6 +3813,28 @@ function openSheet(html){
 function closeSheet(){ document.getElementById("overlay").classList.remove("open"); }
 document.getElementById("overlay").addEventListener("click",function(e){
   if(e.target===this) closeSheet();
+});
+/* foto aktivitas di aplikasi tampil thumbnail kecil; ketuk membuka
+   ukuran besar. Output laporan tidak memakai tampilan ini. */
+function bukaFotoBesar(src,ket){
+  if(!safeFoto(src)) return;
+  document.getElementById("fotoBesarImg").src=src;
+  document.getElementById("fotoBesarKet").textContent=ket||"";
+  document.getElementById("fotoLightbox").classList.add("open");
+}
+function tutupFotoBesar(){
+  document.getElementById("fotoLightbox").classList.remove("open");
+  document.getElementById("fotoBesarImg").removeAttribute("src");
+}
+document.addEventListener("click",function(e){
+  var img=e.target&&e.target.closest?e.target.closest("img.thumb,img.foto-preview"):null;
+  if(img){ e.preventDefault(); e.stopPropagation(); bukaFotoBesar(img.getAttribute("src"),img.getAttribute("data-ket")||""); }
+},true);
+document.getElementById("fotoLightbox").addEventListener("click",function(e){
+  if(e.target===this||e.target.id==="tutupFotoBesar") tutupFotoBesar();
+});
+document.addEventListener("keydown",function(e){
+  if(e.key==="Escape") tutupFotoBesar();
 });
 function sheetHead(title,sub){
   return '<button class="close-x" data-action="tutup-sheet" type="button" aria-label="Tutup">✕</button><h3>'+title+'</h3>'+
