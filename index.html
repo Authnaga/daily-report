@@ -432,7 +432,7 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
       <h1>Daily Report</h1>
       <div class="sub">Laporan kegiatan harian agronomis</div>
     </div>
-    <span class="ver-badge" id="verBadge">v1.6.6</span>
+    <span class="ver-badge" id="verBadge">v1.6.7</span>
     <div class="top-actions">
       <span class="autosave"><span class="dot"></span><span id="autosaveTxt">Autosave aktif</span></span>
       <span id="userBar" style="display:contents"></span>
@@ -520,7 +520,7 @@ body.bukan-admin [data-action="edit-pengguna"],body.bukan-admin [data-action="re
    Sistem mandiri, login lokal di perangkat. Data tersimpan
    lokal (localStorage + IndexedDB foto). Pertama dibuka
    kosong, siap tambah kegiatan. */
-var APP_VERSION = "1.6.6";
+var APP_VERSION = "1.6.7";
 var LS_KEY = "daily-report-v1";
 var LS_SNAP = "daily-report-snapshots-v1";
 var LS_WIPE = "daily-report-wipe-v122";
@@ -5290,7 +5290,7 @@ function bindView(){
 }
 
 
-/* ================= AMBIL UPDATE + UPDATE SISTEM (v1.6.6) =================
+/* ================= AMBIL UPDATE + UPDATE SISTEM (v1.6.7) =================
    Satu JSON jenis "update-akun-data": SEMUA akun (termasuk admin,
    kredensial hash cara File Akun lama: passwordHash, bukan kata
    sandi mentah) + data SEMUA akun, terpisah per username
@@ -5738,5 +5738,29 @@ render();
 </script>
 <script>
 if('serviceWorker' in navigator){let refreshing=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!refreshing){refreshing=true;location.reload();}});window.addEventListener('load',async()=>{try{const reg=await navigator.serviceWorker.register('sw.js');const check=()=>reg.update().catch(()=>{});check();setInterval(check,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});reg.addEventListener('updatefound',()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)w.postMessage({type:'SKIP_WAITING'});});});}catch(e){}});}
-</script></body>
+</script>
+<style id="tema-menyeluruh-v2">
+/* Tema menyeluruh (1 Jan 2027): header, nav, logo, ikon ikut tema terpilih.
+   Khusus layar; kop laporan cetak tidak berubah. */
+@media screen{
+ header,.topbar,header.top,.appbar,.topbar-in,.hero,.loginhero,.pv-head,aside{
+  background:linear-gradient(135deg,var(--primary,var(--green,#14532d)),var(--primary-2,var(--green2,#1d6b45)))!important;
+  color:#fff!important}
+ header *, .topbar *, header.top *{border-color:rgba(255,255,255,.35)}
+ .sidebrand,.loginLogo,.logo{color:#fff!important}
+ .sidebrand span,.sidebrand small{color:rgba(255,255,255,.82)!important}
+ nav.bottom,.bottomnav{
+  background:linear-gradient(135deg,var(--primary,var(--green,#14532d)),var(--primary-2,var(--green2,#1d6b45)))!important}
+ nav.bottom button,.bottomnav button{color:rgba(255,255,255,.85)!important;background:transparent}
+ nav.bottom button.on,.bottomnav button.on,nav.bottom button.aktif,.bottomnav button.aktif{color:#fff!important}
+ nav.side button.on{background:var(--primary,var(--green,#14532d))!important;color:#fff!important}
+ .navGrup{color:var(--accent-text,var(--primary,#14532d))!important}
+ nav button.aktif{background:var(--primary,var(--green,#14532d))!important;color:#fff!important}
+ .icon,.ic,.ikon,[class*="icon-"],[class*="-icon"]{color:var(--primary,var(--green,#14532d))}
+ header svg,.topbar svg,nav.bottom svg,.bottomnav svg,nav.side svg{color:inherit}
+ button svg,a svg{color:inherit}
+ .logoutbtn{color:var(--primary,var(--green,#14532d))!important}
+}
+</style>
+</body>
 </html>
